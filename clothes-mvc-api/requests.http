@@ -1,0 +1,67 @@
+@base = http://127.0.0.1:8082/api/admin
+@productId = 1
+@variantId = 1
+@imageId = 1
+
+### Danh sách loại
+GET {{base}}/categories?page=1&limit=20
+
+### Cây loại
+GET {{base}}/categories/tree
+
+### Tạo loại (dùng ID response cho các request tiếp theo)
+POST {{base}}/categories
+Content-Type: application/json
+
+{ "TenDanhMuc": "Áo", "MaDanhMucCha": null }
+
+### Tạo màu
+POST {{base}}/colors
+Content-Type: application/json
+
+{ "TenMau": "Đen", "MaHex": "#000000" }
+
+### Tạo kích cỡ
+POST {{base}}/sizes
+Content-Type: application/json
+
+{ "TenKichCo": "M", "ThuTu": 0 }
+
+### Tạo sản phẩm multipart: chọn file thật trong Postman hoặc dùng curl.exe theo README.
+### Không tạo sản phẩm bằng JSON rồi mới upload ảnh.
+
+### Danh sách / chi tiết sản phẩm
+GET {{base}}/products
+
+###
+GET {{base}}/products/{{productId}}
+
+### Bộ chọn ảnh
+GET {{base}}/products/{{productId}}/images?selectable=true
+
+### Tạo biến thể; thay ID bằng dữ liệu thật
+POST {{base}}/products/{{productId}}/variants
+Content-Type: application/json
+
+{ "MaMau": 1, "MaKichCo": 1, "MaAnhSanPham": {{imageId}}, "SKU": "AO001-DEN-M", "GiaBan": "350000" }
+
+### Đổi ảnh biến thể; lấy PhienBan hiện tại từ GET trước
+PATCH {{base}}/products/{{productId}}/variants/{{variantId}}/image
+Content-Type: application/json
+
+{ "MaAnhSanPham": {{imageId}}, "PhienBan": 0 }
+
+### Sửa giá
+PATCH {{base}}/products/{{productId}}/variants/{{variantId}}
+Content-Type: application/json
+
+{ "GiaBan": "400000", "PhienBan": 1 }
+
+### Ngừng dùng ảnh (409 nếu có tham chiếu hoặc là ảnh cuối)
+PATCH {{base}}/products/{{productId}}/images/{{imageId}}/status
+Content-Type: application/json
+
+{ "DangSuDung": false }
+
+### Xóa biến thể (chỉ khi tồn kho 0 và phiên bản khớp)
+DELETE {{base}}/products/{{productId}}/variants/{{variantId}}?PhienBan=2

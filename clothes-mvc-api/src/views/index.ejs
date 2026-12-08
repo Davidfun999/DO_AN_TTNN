@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clothes · Catalog API</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f5f4f0;color:#192f2d;font:16px/1.6 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:56px 24px}header{border-bottom:1px solid #cdd5cf;padding-bottom:28px;margin-bottom:32px}.eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#526d62}h1{font-size:clamp(32px,6vw,56px);line-height:1.1;letter-spacing:-.04em;margin:16px 0}p{max-width:720px;color:#51615a}a{color:#186548;text-underline-offset:4px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}article{background:white;border:1px solid #dce1da;border-radius:12px;padding:24px}h2{font-size:21px;margin:0 0 12px}code{font-size:13px;overflow-wrap:anywhere}ul{padding-left:20px;font-size:14px}.note{padding:20px;background:#e8eee6;border-radius:12px;margin-top:28px}.links{display:flex;gap:24px;flex-wrap:wrap}footer{margin-top:32px;color:#65776c;font-size:13px}
+  </style>
+</head>
+<body><main>
+  <header><div class="eyebrow">Clothes / Development</div><h1>Catalog API</h1><p>Quản lý danh mục, sản phẩm và các lựa chọn màu sắc, kích cỡ. Chọn một tài nguyên để xem dữ liệu JSON.</p><div class="links"><a href="/api/health">Kiểm tra kết nối database</a><a href="/api/schema">Xem các trường và bộ lọc</a></div></header>
+  <section class="grid">
+    <% for (const [route, resource] of Object.entries(resources)) { %>
+      <article><h2><%= resource.label %></h2><a href="/api/admin/<%= route %>"><code>/api/admin/<%= route %></code></a><ul><li>GET: danh sách / chi tiết theo ID</li><li>POST: tạo mới</li><li>PATCH: cập nhật theo README</li><li>DELETE: xóa khi đủ điều kiện</li></ul><small>Khóa chính: <code><%= resource.pk %></code></small></article>
+    <% } %>
+  </section>
+  <div class="note"><strong>Thử API</strong><p>Gửi JSON bằng Postman hoặc file <code>requests.http</code>. Danh sách hỗ trợ <code>?page=1&amp;limit=20</code>. Khi sửa hoặc xóa biến thể, gửi <code>PhienBan</code> lấy từ lần đọc gần nhất.</p></div>
+  <footer>Bản phát triển local · Chưa có đăng nhập / phân quyền · Tạo sản phẩm phải upload ảnh; biến thể chọn ảnh có sẵn. Thay :productId bằng mã sản phẩm thật.</footer>
+</main></body></html>

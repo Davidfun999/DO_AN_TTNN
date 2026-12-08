@@ -1,0 +1,658 @@
+{
+  "info": {
+    "name": "Clothes MVC - Admin product management",
+    "description": "API /api/admin. Chọn file thật cho multipart, thay ID và version bằng response hiện tại. Chưa có auth. Không chạy toàn collection trên dữ liệu thật; các request ghi/xóa là ví dụ độc lập.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8082"
+    },
+    {
+      "key": "categoryId",
+      "value": "1"
+    },
+    {
+      "key": "sizeId",
+      "value": "1"
+    },
+    {
+      "key": "colorId",
+      "value": "1"
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    },
+    {
+      "key": "imageId",
+      "value": "1"
+    },
+    {
+      "key": "variantId",
+      "value": "1"
+    },
+    {
+      "key": "version",
+      "value": "0"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "Loại sản phẩm",
+      "item": [
+        {
+          "name": "Danh sách",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/categories?q=&page=1&limit=20",
+            "header": []
+          }
+        },
+        {
+          "name": "Cây danh mục",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/categories/tree",
+            "header": []
+          }
+        },
+        {
+          "name": "Chi tiết",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/categories/{{categoryId}}",
+            "header": []
+          }
+        },
+        {
+          "name": "Thêm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/categories",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenDanhMuc\": \"Áo\",\n  \"MaDanhMucCha\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sửa",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/categories/{{categoryId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenDanhMuc\": \"Áo sơ mi\",\n  \"MaDanhMucCha\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ẩn / hiện",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/categories/{{categoryId}}/visibility",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"DangHienThi\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Xóa nếu chưa liên kết",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/categories/{{categoryId}}",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kích cỡ",
+      "item": [
+        {
+          "name": "Danh sách",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/sizes",
+            "header": []
+          }
+        },
+        {
+          "name": "Chi tiết",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/sizes/{{sizeId}}",
+            "header": []
+          }
+        },
+        {
+          "name": "Thêm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/sizes",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenKichCo\": \"M\",\n  \"ThuTu\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sửa",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/sizes/{{sizeId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenKichCo\": \"M\",\n  \"ThuTu\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sắp xếp",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/sizes/order",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"MaKichCo\": \"{{sizeId}}\",\n      \"ThuTu\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Xóa nếu chưa liên kết",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/sizes/{{sizeId}}",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Màu sắc",
+      "item": [
+        {
+          "name": "Danh sách",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/colors",
+            "header": []
+          }
+        },
+        {
+          "name": "Chi tiết",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/colors/{{colorId}}",
+            "header": []
+          }
+        },
+        {
+          "name": "Thêm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/colors",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenMau\": \"Đen\",\n  \"MaHex\": \"#000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sửa",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/colors/{{colorId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenMau\": \"Đen\",\n  \"MaHex\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Xóa nếu chưa liên kết",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/colors/{{colorId}}",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sản phẩm",
+      "item": [
+        {
+          "name": "Danh sách",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/products?page=1&limit=20",
+            "header": []
+          }
+        },
+        {
+          "name": "Chi tiết",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}",
+            "header": []
+          }
+        },
+        {
+          "name": "Thêm kèm ảnh (chọn file thật)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/products",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "MaDanhMuc",
+                  "type": "text",
+                  "value": "{{categoryId}}"
+                },
+                {
+                  "key": "MaHang",
+                  "type": "text",
+                  "value": "AO001"
+                },
+                {
+                  "key": "TenSanPham",
+                  "type": "text",
+                  "value": "Áo sơ mi"
+                },
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sửa",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenSanPham\": \"Áo sơ mi tay dài\",\n  \"MoTa\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Trạng thái",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TrangThai\": \"NGUNG_BAN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Xóa sản phẩm cùng ảnh nếu không có biến thể",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ảnh",
+      "item": [
+        {
+          "name": "Danh sách / chọn ảnh",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/images?selectable=true",
+            "header": []
+          }
+        },
+        {
+          "name": "Chi tiết và số biến thể dùng",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/images/{{imageId}}",
+            "header": []
+          }
+        },
+        {
+          "name": "Thêm ảnh (chọn file thật)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/images",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Thay file (chọn file thật và xác nhận khi cần)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/images/{{imageId}}/file",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "XacNhanAnhHuong",
+                  "type": "text",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ngừng sử dụng",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/images/{{imageId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"DangSuDung\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Xóa ảnh",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/images/{{imageId}}",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Biến thể",
+      "item": [
+        {
+          "name": "Danh sách",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/variants",
+            "header": []
+          }
+        },
+        {
+          "name": "Chi tiết",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/variants/{{variantId}}",
+            "header": []
+          }
+        },
+        {
+          "name": "Thêm bằng ảnh có sẵn",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/variants",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaMau\": \"{{colorId}}\",\n  \"MaKichCo\": \"{{sizeId}}\",\n  \"MaAnhSanPham\": \"{{imageId}}\",\n  \"SKU\": \"AO001-DEN-M\",\n  \"GiaBan\": \"350000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sửa",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/variants/{{variantId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"GiaBan\": \"400000\",\n  \"PhienBan\": \"{{version}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Đổi ảnh",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/variants/{{variantId}}/image",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaAnhSanPham\": \"{{imageId}}\",\n  \"PhienBan\": \"{{version}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Trạng thái",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/variants/{{variantId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"DangBan\": false,\n  \"PhienBan\": \"{{version}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ngưỡng tồn",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/variants/{{variantId}}/threshold",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"NguongCanhBao\": 5,\n  \"PhienBan\": \"{{version}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Xóa (tồn kho 0, không có tham chiếu)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/products/{{productId}}/variants/{{variantId}}?PhienBan={{version}}",
+            "header": []
+          }
+        }
+      ]
+    }
+  ]
+}
