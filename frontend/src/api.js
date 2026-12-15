@@ -68,6 +68,11 @@ export async function uploadProductImage(productId, file) {
 }
 export const categoryTree = signal => request('/categories/tree', { signal });
 export const orderSizes = items => request('/sizes/order', { method: 'PATCH', body: JSON.stringify({ items }) });
+export async function getNextProductCode(categoryId) {
+  const suffix = categoryId ? `?MaDanhMuc=${encodeURIComponent(categoryId)}` : '';
+  const result = await request(`/products/next-code${suffix}`);
+  return result.data.MaHang;
+}
 
 async function authRequest(path, options = {}, token = '') {
   let response;
@@ -220,3 +225,5 @@ export function listStaffAccounts(query = {}, token = '', signal) {
 }
 export const createStaffAccount = async (payload, token = '') => (await authedApiRequest('/api/admin/staff', '', { method: 'POST', body: JSON.stringify(payload) }, token)).data;
 export const updateStaffStatus = async (staffId, TrangThai, token = '') => (await authedApiRequest('/api/admin/staff', `/${staffId}/status`, { method: 'PATCH', body: JSON.stringify({ TrangThai }) }, token)).data;
+
+export const getBankTransferConfig = async signal => (await authedApiRequest('/api/payments', '/bank-transfer/config', { signal })).data;

@@ -127,4 +127,36 @@ test('order HTTP flow: place order deducts stock, clears cart, idempotency works
   assert.equal(cancelled.body.data.TrangThai, 'DA_HUY');
   assert.equal(variant.SoLuongTon, 10);
   assert.equal(stockLogs.length, 2);
+
+  const previousBankEnv = {
+    BANK_TRANSFER_BANK_ID: process.env.BANK_TRANSFER_BANK_ID,
+    BANK_TRANSFER_BANK_NAME: process.env.BANK_TRANSFER_BANK_NAME,
+    BANK_TRANSFER_ACCOUNT_NUMBER: process.env.BANK_TRANSFER_ACCOUNT_NUMBER,
+    BANK_TRANSFER_ACCOUNT_NAME: process.env.BANK_TRANSFER_ACCOUNT_NAME,
+  };
+  Object.assign(process.env, {
+    BANK_TRANSFER_BANK_ID: 'VCB',
+    BANK_TRANSFER_BANK_NAME: 'Vietcombank',
+    BANK_TRANSFER_ACCOUNT_NUMBER: '0123456789',
+    BANK_TRANSFER_ACCOUNT_NAME: 'CLOTHES STORE',
+  });
+  t.after(() => {
+    for (const [key, value] of Object.entries(previousBankEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  cart.TrangThai = 'DANG_HOAT_DONG';
+  cartItems.push({ MaGioHang: 5, MaBienThe: 2, SoLuong: 1 });
+  const transferOrder = await call('/api/orders', 'POST', {
+    TenNguoiNhan: 'Nguyễn Văn A',
+    SoDienThoaiNhan: '0901234567',
+    DiaChiGiaoHang: '123 Lê Lợi, Q1, TP.HCM',
+    PhuongThuc: 'CHUYEN_KHOAN',
+    KhoaDatHang: 'bank-transfer-order-1',
+  });
+  assert.equal(transferOrder.status, 201);
+  assert.equal(transferOrder.body.data.PhuongThuc, 'CHUYEN_KHOAN');
+  assert.equal(transferOrder.body.data.TrangThai, 'CHO_THANH_TOAN');
+  assert.equal(variant.SoLuongTon, 9);
 });

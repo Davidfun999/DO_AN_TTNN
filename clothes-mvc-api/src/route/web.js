@@ -13,6 +13,7 @@ import address from '../controllers/addressController';
 import order from '../controllers/orderController';
 import staff from '../controllers/staffController';
 import adminOrder from '../controllers/adminOrderController';
+import payment from '../controllers/paymentController';
 
 const authRouter = express.Router();
 authRouter.post('/register', auth.register);
@@ -47,6 +48,10 @@ orderRouter.post('/', order.create);
 orderRouter.get('/:orderId', order.get);
 orderRouter.post('/:orderId/cancel', order.cancel);
 
+const paymentRouter = express.Router();
+paymentRouter.get('/bank-transfer/config', payment.bankTransferConfig);
+paymentRouter.post('/sepay/webhook', payment.webhook);
+
 const router = express.Router();
 router.get('/categories/tree', categories.tree);
 router.patch('/categories/:id/visibility', categories.visibility);
@@ -59,6 +64,7 @@ for (const [url, controller] of [['categories', categories], ['sizes', sizes], [
   router.delete(`/${url}/:id`, controller.remove);
 }
 router.get('/products', products.list);
+router.get('/products/next-code', products.nextCode);
 router.get('/products/:productId', products.get);
 router.post('/products', products.create);
 router.patch('/products/:productId', products.update);
@@ -102,5 +108,6 @@ export default function initWebRouter(app) {
   app.use('/api/cart', cartRouter);
   app.use('/api/addresses', addressRouter);
   app.use('/api/orders', orderRouter);
+  app.use('/api/payments', paymentRouter);
   app.use('/api/admin', router);
 }

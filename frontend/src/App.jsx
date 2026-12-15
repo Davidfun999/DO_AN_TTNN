@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { categoryTree, deleteRecord, getCart, getCurrentUser, getRecord, listAll, listRecords, logoutAccount, orderSizes, resourcePath, saveRecord, uploadProductImage } from './api';
+import { categoryTree, deleteRecord, getCart, getCurrentUser, getNextProductCode, getRecord, listAll, listRecords, logoutAccount, orderSizes, resourcePath, saveRecord, uploadProductImage } from './api';
 import { fieldFor, resources } from './resources';
 import Modal from './Modal';
 import RecordForm, { optionLabel } from './RecordForm';
@@ -9,6 +9,7 @@ import CategoryPicker from './CategoryPicker';
 import AuthModal from './AuthModal';
 import HomePage from './HomePage';
 import AuthPage from './AuthPage';
+import AdminLoginPage from './AdminLoginPage';
 import StoreHeader from './StoreHeader';
 import StoreProductPage from './StoreProductPage';
 import ShopPage from './ShopPage';
@@ -21,6 +22,7 @@ import { canAccessPage, isAdminUser, isStrictAdmin, roleDisplayName } from './au
 
 const AUTH_TOKEN_KEY = 'clothes_auth_token';
 const VALID_PAGES = new Set(['home', 'shop', 'product', 'cart', 'checkout', 'orders', 'admin', 'login', 'register', 'account']);
+const APP_VARIANT = ['customer', 'admin'].includes(import.meta.env.MODE) ? import.meta.env.MODE : 'all';
 const readStoredToken = () => {
   if (typeof window === 'undefined') return '';
   return window.localStorage?.getItem(AUTH_TOKEN_KEY) || window.sessionStorage?.getItem(AUTH_TOKEN_KEY) || '';
@@ -39,16 +41,55 @@ function readHashRoute() {
   const [pathPart, queryPart] = raw.split('?');
   const segments = pathPart.split('/').filter(Boolean);
   const head = (segments[0] || 'home').toLowerCase();
-  const query = new URLSearchParams(queryPart || '');
+  const windowQuery = new URLSearchParams(window.location.search || '');
+  const hashQuery = new URLSearchParams(queryPart || '');
+  const getParam = key => hashQuery.get(key) || windowQuery.get(key);
   if (head === 'product' && /^\d+$/.test(segments[1] || '')) {
     return { page: 'product', params: { productId: Number(segments[1]) } };
   }
   const page = VALID_PAGES.has(head) && head !== 'product' ? head : 'home';
   const params = {};
-  if (query.get('q')) params.q = query.get('q');
-  if (query.get('categoryId')) params.categoryId = query.get('categoryId');
-  if (query.get('created')) params.created = query.get('created');
+  if (getParam('q')) params.q = getParam('q');
+  if (getParam('categoryId')) params.categoryId = getParam('categoryId');
+  if (getParam('created')) params.created = getParam('created');
   return { page, params };
+}
+
+function hashForRoute(target, params = {}) {
+  if (target === 'product' && params.productId) return `#/product/${params.productId}`;
+  if (target === 'shop') {
+    const search = new URLSearchParams();
+    if (params.q) search.set('q', params.q);
+    if (params.categoryId) search.set('categoryId', String(params.categoryId));
+    return `#/shop${search.toString() ? `?${search}` : ''}`;
+  }
+  if (target === 'orders' && params.created) {
+    const search = new URLSearchParams();
+    if (params.created) search.set('created', params.created);
+    return `#/orders?${search}`;
+  }
+  return target === 'home' ? '#/' : `#/${target}`;
+}
+
+function routeForVariant(route) {
+  if (APP_VARIANT === 'admin' && !['admin', 'login'].includes(route.page)) {
+    return { page: 'admin', params: {} };
+  }
+  if (APP_VARIANT === 'customer' && route.page === 'admin') {
+    return { page: 'home', params: {} };
+  }
+  return route;
+}
+
+function initialRoute() {
+  return routeForVariant(readHashRoute());
+}
+
+function switchApp(variant, page, params = {}) {
+  const url = new URL(window.location.href);
+  url.port = variant === 'admin' ? '5174' : '5173';
+  url.hash = hashForRoute(page, params);
+  window.location.assign(url.toString());
 }
 
 const PAGE_SIZE = 10;
@@ -280,7 +321,7 @@ function ResourcePage({ resource, initialProduct, initialCategory, onNavigate, o
         <footer className="table-footer"><span>{loading ? 'Đang tải…' : `${meta.total} bản ghi · ${rows.length} trên trang này`}</span><nav className="pagination-controls" aria-label="Phân trang"><button className="page-button" aria-label="Trang trước" disabled={busy || loading || page === 1} onClick={() => setPage(value => value - 1)}><i className="bi bi-chevron-left" /></button><span>Trang {page} / {Math.max(1, meta.totalPages)}</span><button className="page-button" aria-label="Trang sau" disabled={busy || loading || page >= meta.totalPages} onClick={() => setPage(value => value + 1)}><i className="bi bi-chevron-right" /></button></nav></footer>
       </section><div className="page-footnote">CLOTHES Admin · Quản lý cửa hàng thời trang</div>
     </section>
-    {editor && <RecordForm key={editor.key} resource={resource} record={editor.record} mode={editor.mode} lookups={lookups} busy={busy} onClose={() => setEditor(null)} onSave={save} onReload={() => openEditor(editor.record, editor.mode)} onImages={() => navigate('images', productId)} onUploadImage={uploadImage} onAdjustStock={() => openEditor(editor.record, 'stock')} />}
+    {editor && <RecordForm key={editor.key} resource={resource} record={editor.record} mode={editor.mode} lookups={lookups} busy={busy} selectedProduct={selectedProduct} onClose={() => setEditor(null)} onSave={save} onReload={() => openEditor(editor.record, editor.mode)} onImages={() => navigate('images', productId)} onUploadImage={uploadImage} onAdjustStock={() => openEditor(editor.record, 'stock')} onGenerateCode={getNextProductCode} />}
     {viewing != null && <Modal title="Chi tiết sản phẩm" className="product-detail-dialog" onClose={() => setViewing(null)}><ProductDetail id={viewing} onBrowseCategory={id => navigate('products', null, id)} onManage={(key, id) => navigate(key, id)} /><div className="modal-footer-custom"><button className="btn btn-light" onClick={() => setViewing(null)}>Đóng</button></div></Modal>}
     {tree && <Modal title="Cây danh mục" onClose={() => setTree(null)}><div className="modal-body-custom">{tree.length ? <CategoryNodes nodes={tree} onBrowse={id => navigate('products', null, id)} /> : <p>Chưa có danh mục.</p>}</div></Modal>}
     {ordering && <OrderForm rows={ordering} busy={busy} onClose={() => setOrdering(null)} onSave={async items => { if (pending.current) return; markBusy(true); try { await orderSizes(items); setOrdering(null); setNotice('Đã lưu thứ tự kích cỡ.'); reload(); } finally { markBusy(false); } }} />}
@@ -447,21 +488,26 @@ function ModulePlaceholder({ page, currentUser, onNavigatePage }) {
 }
 
 export default function App() {
-  const [route, setRoute] = useState(readHashRoute);
+  const [route, setRoute] = useState(initialRoute);
   const [authToken, setAuthToken] = useState(readStoredToken);
   const [currentUser, setCurrentUser] = useState(null);
+  const [authNotice, setAuthNotice] = useState('');
   const [authLoading, setAuthLoading] = useState(() => Boolean(readStoredToken()));
   const [authModalMode, setAuthModalMode] = useState(null);
   const [cartCount, setCartCount] = useState(0);
   const page = route.page;
 
   useEffect(() => {
-    const onHashChange = () => setRoute(readHashRoute());
+    const onHashChange = () => setRoute(routeForVariant(readHashRoute()));
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   useEffect(() => {
+    if (APP_VARIANT === 'admin') {
+      setCartCount(0);
+      return undefined;
+    }
     const controller = new AbortController();
     getCart(authToken, controller.signal)
       .then(data => setCartCount(data?.TongSoLuong || 0))
@@ -479,6 +525,14 @@ export default function App() {
     setAuthLoading(true);
     getCurrentUser(authToken, controller.signal)
       .then(result => {
+        if (APP_VARIANT === 'admin' && !isAdminUser(result.data)) {
+          writeStoredToken('');
+          setAuthToken('');
+          setCurrentUser(null);
+          setAuthNotice('Phiên đăng nhập trước không có quyền quản trị. Hãy đăng nhập bằng tài khoản quản trị hoặc nhân viên.');
+          setAuthLoading(false);
+          return;
+        }
         setCurrentUser(result.data);
         setAuthLoading(false);
       })
@@ -496,21 +550,17 @@ export default function App() {
 
   function navigatePage(nextPage, params = {}) {
     const target = VALID_PAGES.has(nextPage) ? nextPage : 'home';
+    if (APP_VARIANT === 'customer' && target === 'admin') {
+      switchApp('admin', 'admin');
+      return;
+    }
+    if (APP_VARIANT === 'admin' && !['admin', 'login'].includes(target)) {
+      switchApp('customer', target, params);
+      return;
+    }
     setRoute({ page: target, params });
     if (typeof window !== 'undefined') {
-      let hash = '#/';
-      if (target === 'product' && params.productId) {
-        hash = `#/product/${params.productId}`;
-      } else if (target === 'shop') {
-        const search = new URLSearchParams();
-        if (params.q) search.set('q', params.q);
-        if (params.categoryId) search.set('categoryId', String(params.categoryId));
-        hash = `#/shop${search.toString() ? `?${search}` : ''}`;
-      } else if (target === 'orders' && params.created) {
-        hash = `#/orders?created=${encodeURIComponent(params.created)}`;
-      } else if (target !== 'home') {
-        hash = `#/${target}`;
-      }
+      const hash = hashForRoute(target, params);
       if (window.location.hash !== hash) window.location.hash = hash;
       window.scrollTo?.({ top: 0, behavior: 'instant' });
     }
@@ -522,7 +572,10 @@ export default function App() {
     setCurrentUser(user);
     setAuthLoading(false);
     setAuthModalMode(null);
-    if (page === 'login' || page === 'register') {
+    if (APP_VARIANT === 'admin') {
+      setAuthNotice('');
+      navigatePage('admin');
+    } else if (page === 'login' || page === 'register') {
       navigatePage(isAdminUser(user) ? 'admin' : 'home');
     }
   }
@@ -534,7 +587,8 @@ export default function App() {
     setCurrentUser(null);
     setAuthLoading(false);
     setAuthModalMode(null);
-    if (page === 'admin' || page === 'orders' || page === 'account' || page === 'checkout') navigatePage('home');
+    if (APP_VARIANT === 'admin') navigatePage('login');
+    else if (page === 'admin' || page === 'orders' || page === 'account' || page === 'checkout') navigatePage('home');
     if (token) {
       try { await logoutAccount(token); } catch { /* stateless token already cleared */ }
     }
@@ -543,7 +597,11 @@ export default function App() {
   const syncCart = data => setCartCount(data?.TongSoLuong || 0);
   const access = canAccessPage(page, currentUser);
   let content;
-  if (page === 'home') {
+  if (APP_VARIANT === 'admin' && page === 'login') {
+    content = authLoading
+      ? <div className="guard-shell"><div className="loading-state" role="status">Đang kiểm tra phiên đăng nhập…</div></div>
+      : <AdminLoginPage onAuthSuccess={handleAuthSuccess} notice={authNotice} />;
+  } else if (page === 'home') {
     content = (
       <HomePage
         currentUser={currentUser}
@@ -621,6 +679,8 @@ export default function App() {
         <div className="loading-state" role="status"><span className="spinner-border spinner-border-sm" />Đang kiểm tra quyền truy cập…</div>
       </div>
     );
+  } else if (APP_VARIANT === 'admin' && page === 'admin' && !isAdminUser(currentUser)) {
+    content = <AdminLoginPage onAuthSuccess={handleAuthSuccess} notice={authNotice} />;
   } else if (!access.allowed) {
     content = (
       <AccessGuard

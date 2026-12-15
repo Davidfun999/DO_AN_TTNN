@@ -6,6 +6,8 @@
   "scripts": {
     "test": "node --test test/catalog.test.js test/render.test.js",
     "dev": "vite",
+    "dev:customer": "vite --mode customer",
+    "dev:admin": "vite --mode admin",
     "build": "vite build",
     "preview": "vite preview"
   },
@@ -13,7 +15,8 @@
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.1",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "vietqr": "^1.2.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.0.2",

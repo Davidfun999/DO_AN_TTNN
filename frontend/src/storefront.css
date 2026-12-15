@@ -336,6 +336,11 @@
 .ivy-order-total-box > div:first-child { font-size: 15px; margin-bottom: 10px; }
 .ivy-order-total-box strong { font-size: 18px; color: #221f20; }
 .ivy-order-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.ivy-bank-transfer { padding: 18px 22px; border-top: 1px solid #efefef; background: #f8fafc; }
+.ivy-bank-transfer h3 { margin: 0 0 14px; font: 700 16px 'Manrope', sans-serif; }
+.ivy-bank-transfer-content { display: flex; align-items: center; gap: 20px; font-size: 13px; }
+.ivy-bank-transfer-content img { width: 190px; max-width: 40%; height: auto; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; }
+.ivy-bank-transfer-content p { margin: 0 0 6px; }
 
 .ivy-cancel-box { padding: 16px 22px; border-top: 1px solid #efefef; background: #fff9f9; }
 .ivy-order-history { padding: 16px 22px; border-top: 1px solid #efefef; background: #fafafa; font-size: 13px; }
@@ -345,4 +350,10 @@
 
 @media (max-width: 980px) {
   .ivy-checkout-layout { grid-template-columns: 1fr; }
+  .ivy-bank-transfer-content { align-items: flex-start; }
+}
+
+@media (max-width: 560px) {
+  .ivy-bank-transfer-content { flex-direction: column; }
+  .ivy-bank-transfer-content img { width: 220px; max-width: 100%; }
 }

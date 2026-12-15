@@ -13,16 +13,22 @@ export function createApp() {
   app.set('query parser', 'simple');
   app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:3000' }));
   const parser = express.json({ limit: '256kb' });
+  const rawWebhookParser = express.raw({ type: '*/*', limit: '256kb' });
   app.use((req, res, next) => {
     try { decodeURI(req.path); } catch {
       return errorResponse(res, new ApiError(400, 'INVALID_URL', 'URL không hợp lệ'));
     }
-    return parser(req, res, error => {
-    if (error) {
-      const status = error.status === 413 ? 413 : error.status === 415 ? 415 : 400;
-      return errorResponse(res, new ApiError(status, status === 413 ? 'BODY_TOO_LARGE' : status === 415 ? 'UNSUPPORTED_CONTENT_TYPE' : 'INVALID_JSON', status === 413 ? 'Body vượt giới hạn 256 KiB' : status === 415 ? 'Encoding JSON không hỗ trợ' : 'JSON không hợp lệ'));
-    }
-    return next();
+    const isBankTransferWebhook = req.method === 'POST' && req.path === '/api/payments/sepay/webhook';
+    const selectedParser = isBankTransferWebhook ? rawWebhookParser : parser;
+    return selectedParser(req, res, error => {
+      if (error) {
+        const status = error.status === 413 ? 413 : error.status === 415 ? 415 : 400;
+        if (isBankTransferWebhook) {
+          return res.status(status).json({ success: false, message: 'Webhook body không hợp lệ' });
+        }
+        return errorResponse(res, new ApiError(status, status === 413 ? 'BODY_TOO_LARGE' : status === 415 ? 'UNSUPPORTED_CONTENT_TYPE' : 'INVALID_JSON', status === 413 ? 'Body vượt giới hạn 256 KiB' : status === 415 ? 'Encoding JSON không hỗ trợ' : 'JSON không hợp lệ'));
+      }
+      return next();
     });
   });
   viewEngine(app);

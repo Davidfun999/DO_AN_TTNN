@@ -4,6 +4,7 @@ import Modal from './Modal';
 import { roleDisplayName } from './authz';
 
 const STATUS_META = {
+  CHO_THANH_TOAN: { label: 'Chờ thanh toán', cls: 'bg-warning-subtle text-warning-emphasis' },
   CHO_XAC_NHAN: { label: 'Chờ xác nhận', cls: 'bg-warning-subtle text-warning-emphasis' },
   DA_XAC_NHAN: { label: 'Đã xác nhận', cls: 'bg-primary-subtle text-primary-emphasis' },
   DANG_CHUAN_BI: { label: 'Đang chuẩn bị', cls: 'bg-info-subtle text-info-emphasis' },
@@ -14,6 +15,10 @@ const STATUS_META = {
 };
 
 const NEXT_ACTIONS = {
+  CHO_THANH_TOAN: [
+    { status: 'DA_XAC_NHAN', label: 'Xác nhận đã TT', cls: 'btn-primary' },
+    { status: 'DA_HUY', label: 'Hủy đơn', cls: 'btn-outline-danger' },
+  ],
   CHO_XAC_NHAN: [
     { status: 'DA_XAC_NHAN', label: 'Duyệt xác nhận', cls: 'btn-primary' },
     { status: 'DA_HUY', label: 'Hủy đơn', cls: 'btn-outline-danger' },
@@ -192,7 +197,7 @@ export default function AdminOrdersPage({ currentUser, token, onOpenAuth, onLogo
                       <strong className="me-2">{order.SoDon}</strong>
                       <span className={`badge rounded-pill ${st.cls}`}>{st.label}</span>
                       <div className="small text-muted mt-1">
-                        Đặt lúc: {new Date(order.NgayTao).toLocaleString('vi-VN')} · Thanh toán: <strong>{order.PhuongThuc}</strong>
+                        Đặt lúc: {new Date(order.NgayTao).toLocaleString('vi-VN')} · Thanh toán: <strong>{order.PhuongThuc === 'COD' ? 'COD' : 'Chuyển khoản'}</strong>
                         {order.TaiKhoan && <> · Tài khoản: <strong>{order.TaiKhoan.TenDangNhap}</strong></>}
                       </div>
                     </div>

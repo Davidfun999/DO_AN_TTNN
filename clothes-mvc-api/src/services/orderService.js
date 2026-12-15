@@ -1,12 +1,14 @@
 import crypto from 'node:crypto';
 import db from '../models';
+import { getBankTransferConfig } from './bankTransferService';
 import { fail, fields, id, own, pagination, queryFields, searchWhere, string } from './serviceSupport';
 
 const FREE_SHIPPING_THRESHOLD = 500000n;
 const STANDARD_SHIPPING_FEE = 30000n;
 const ALLOWED_PAYMENT_METHODS = ['COD', 'CHUYEN_KHOAN'];
-const ALLOWED_ORDER_STATUSES = ['CHO_XAC_NHAN', 'DA_XAC_NHAN', 'DANG_CHUAN_BI', 'DANG_GIAO', 'DA_GIAO', 'HOAN_THANH', 'DA_HUY'];
+const ALLOWED_ORDER_STATUSES = ['CHO_THANH_TOAN', 'CHO_XAC_NHAN', 'DA_XAC_NHAN', 'DANG_CHUAN_BI', 'DANG_GIAO', 'DA_GIAO', 'HOAN_THANH', 'DA_HUY'];
 const VALID_TRANSITIONS = {
+  CHO_THANH_TOAN: ['DA_XAC_NHAN', 'DA_HUY'],
   CHO_XAC_NHAN: ['DA_XAC_NHAN', 'DA_HUY'],
   DA_XAC_NHAN: ['DANG_CHUAN_BI', 'DANG_GIAO', 'DA_HUY'],
   DANG_CHUAN_BI: ['DANG_GIAO', 'DA_HUY'],
@@ -68,6 +70,9 @@ async function placeOrder(userId, body) {
     : 'COD';
   if (!ALLOWED_PAYMENT_METHODS.includes(paymentMethod)) {
     fail(422, 'INVALID_PAYMENT_METHOD', 'PhuongThuc phải là COD hoặc CHUYEN_KHOAN', 'PhuongThuc');
+  }
+  if (paymentMethod === 'CHUYEN_KHOAN' && !getBankTransferConfig().configured) {
+    fail(503, 'BANK_TRANSFER_NOT_CONFIGURED', 'Cửa hàng chưa cấu hình tài khoản nhận chuyển khoản');
   }
 
   const note = own(data, 'GhiChu') && data.GhiChu !== null && data.GhiChu !== ''
@@ -154,6 +159,7 @@ async function placeOrder(userId, body) {
     const totalPayable = subtotal - discount + shippingFee;
     const orderNumber = generateOrderNumber();
 
+    const initialStatus = paymentMethod === 'CHUYEN_KHOAN' ? 'CHO_THANH_TOAN' : 'CHO_XAC_NHAN';
     const order = await db.DonHang.create({
       SoDon: orderNumber,
       MaTaiKhoan: userId,
@@ -164,7 +170,7 @@ async function placeOrder(userId, body) {
       SoDienThoaiNhan: receiverPhone,
       DiaChiGiaoHang: shippingAddress,
       PhuongThuc: paymentMethod,
-      TrangThai: 'CHO_XAC_NHAN',
+      TrangThai: initialStatus,
       TongTienHang: subtotal.toString(),
       TienGiamGia: discount.toString(),
       PhiVanChuyen: shippingFee.toString(),
@@ -201,9 +207,11 @@ async function placeOrder(userId, body) {
     await db.LichSuDonHang.create({
       MaDonHang: order.MaDonHang,
       TrangThaiCu: null,
-      TrangThaiMoi: 'CHO_XAC_NHAN',
+      TrangThaiMoi: initialStatus,
       MaNguoiThucHien: userId,
-      GhiChu: 'Khách hàng đặt đơn hàng mới',
+      GhiChu: paymentMethod === 'CHUYEN_KHOAN'
+        ? 'Khách hàng đặt đơn hàng mới (chờ chuyển khoản ngân hàng)'
+        : 'Khách hàng đặt đơn hàng mới',
     }, { transaction });
 
     await db.ChiTietGioHang.destroy({ where: { MaGioHang: cart.MaGioHang }, transaction });
@@ -259,7 +267,8 @@ async function cancelOrder(userId, orderId, body) {
     });
     if (!order) fail(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng');
 
-    if (order.TrangThai === 'CHO_XAC_NHAN') {
+    if (['CHO_XAC_NHAN', 'CHO_THANH_TOAN'].includes(order.TrangThai)) {
+      const prevStatus = order.TrangThai;
       const items = await db.ChiTietDonHang.findAll({
         where: { MaDonHang: order.MaDonHang },
         order: [['MaBienThe', 'ASC']],
@@ -290,7 +299,7 @@ async function cancelOrder(userId, orderId, body) {
       await order.update({ TrangThai: 'DA_HUY' }, { transaction });
       await db.LichSuDonHang.create({
         MaDonHang: order.MaDonHang,
-        TrangThaiCu: 'CHO_XAC_NHAN',
+        TrangThaiCu: prevStatus,
         TrangThaiMoi: 'DA_HUY',
         MaNguoiThucHien: userId,
         GhiChu: `Khách hàng hủy đơn: ${reason}`,

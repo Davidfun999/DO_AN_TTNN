@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resources, initialValues, formFields, toPayload, parentOptions, categoryLevels, multipartPayload, validateFiles } from '../src/resources.js';
+import { resources, initialValues, formFields, toPayload, parentOptions, categoryLevels, multipartPayload, validateFiles, buildVariantSku } from '../src/resources.js';
 import { listAll, listRecords, saveRecord, deleteRecord, resourcePath, orderSizes, uploadProductImage } from '../src/api.js';
 
 test('category picker reveals only children of the selected branch and restores deep links', () => {
@@ -28,8 +28,11 @@ test('product create includes approved fields; edit cannot change state, dates o
   const config = resources.products;
   const values = { ...initialValues(config), MaDanhMuc: '7', MaHang: ' AO001 ', TenSanPham: ' Áo ', HoTroThuDo: true, NgayTao: 'bad' };
   assert.deepEqual(toPayload(config, values), { MaDanhMuc: 7, MaHang: 'AO001', TenSanPham: 'Áo', MoTa: null, TrangThai: 'DANG_BAN' });
+  assert.deepEqual(toPayload(config, { ...values, MaHang: '' }), { MaDanhMuc: 7, MaHang: null, TenSanPham: 'Áo', MoTa: null, TrangThai: 'DANG_BAN' });
   assert.deepEqual(toPayload(config, values, { MaSanPham: 8 }), { MaDanhMuc: 7, MaHang: 'AO001', TenSanPham: 'Áo', MoTa: null });
   assert.deepEqual(toPayload(config, { TrangThai: 'NGUNG_BAN' }, { MaSanPham: 8 }, 'status'), { TrangThai: 'NGUNG_BAN' });
+  assert.equal(buildVariantSku('AoThun0122', 'Trắng', 'L'), 'AOTHUN0122-TRANG-L');
+  assert.equal(buildVariantSku('AT-0001', 'Đỏ Đô', 'XL'), 'AT0001-DODO-XL');
 });
 test('variant creation requires an existing image and never sends stock or owner IDs', () => {
   const config = resources.variants;

@@ -23,5 +23,8 @@ async function status(req, res) {
 async function remove(req, res) {
   try { return success(res, await service.remove(id(req.params.productId))); } catch (error) { return errorResponse(res, error); }
 }
-export default { list, get, create, update, status, remove };
+async function nextCode(req, res) {
+  try { return success(res, await service.nextCode(req.query)); } catch (error) { return errorResponse(res, error); }
+}
+export default { list, get, create, update, status, remove, nextCode };
 

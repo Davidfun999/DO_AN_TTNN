@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { cancelOrder, listOrders } from './api';
+import { VietQR } from 'vietqr';
+import { cancelOrder, getBankTransferConfig, listOrders } from './api';
 import StoreHeader from './StoreHeader';
 import './storefront.css';
 
 const STATUS_META = {
+  CHO_THANH_TOAN: { label: 'Chờ thanh toán', cls: 'ivy-status-pending' },
   CHO_XAC_NHAN: { label: 'Chờ xác nhận', cls: 'ivy-status-pending' },
   DA_XAC_NHAN: { label: 'Đã xác nhận', cls: 'ivy-status-info' },
   DANG_CHUAN_BI: { label: 'Đang chuẩn bị', cls: 'ivy-status-info' },
@@ -15,36 +17,94 @@ const STATUS_META = {
 
 const TABS = [
   ['', 'Tất cả'],
+  ['CHO_THANH_TOAN', 'Chờ thanh toán'],
   ['CHO_XAC_NHAN', 'Chờ xác nhận'],
   ['DA_XAC_NHAN', 'Đã xác nhận'],
   ['DANG_GIAO', 'Đang giao'],
   ['HOAN_THANH', 'Hoàn thành'],
   ['DA_HUY', 'Đã hủy'],
 ];
+const PAID_STATUSES = ['DA_XAC_NHAN', 'DANG_CHUAN_BI', 'DANG_GIAO', 'DA_GIAO', 'HOAN_THANH'];
+const vietQrGenerator = new VietQR();
 
 function formatMoney(value) {
   return `${BigInt(value || 0).toLocaleString('vi-VN')}đ`;
 }
 
+export async function createVietQrDataUrl(config, order) {
+  if (!config?.configured || !order?.SoDon || !order?.TongThanhToan) return '';
+  const result = await vietQrGenerator.genQRCodeBase64({
+    bank: config.bankId,
+    accountName: config.accountName,
+    accountNumber: config.accountNumber,
+    amount: String(order.TongThanhToan),
+    memo: order.SoDon,
+    media: 'png',
+  });
+  const dataUrl = result?.data?.data?.qrDataURL;
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) {
+    throw new Error('Không tạo được mã QR chuyển khoản. Hãy kiểm tra cấu hình tài khoản ngân hàng.');
+  }
+  return dataUrl;
+}
+
+function BankTransferQr({ config, order }) {
+  const [qr, setQr] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setQr('');
+    setError('');
+    createVietQrDataUrl(config, order)
+      .then(dataUrl => { if (active) setQr(dataUrl); })
+      .catch(failure => { if (active) setError(failure.message); });
+    return () => { active = false; };
+  }, [config.bankId, config.accountNumber, config.accountName, order.SoDon, order.TongThanhToan]);
+
+  if (error) return <div className="alert alert-danger" role="alert">{error}</div>;
+  if (!qr) return <div className="loading-state" role="status">Đang tạo mã QR chuyển khoản…</div>;
+  return <img src={qr} alt={`Mã QR chuyển khoản cho đơn ${order.SoDon}`} />;
+}
+
 export default function OrdersPage({ initialParams = {}, currentUser, token, cartCount, onNavigatePage }) {
   const [statusFilter, setStatusFilter] = useState('');
   const [orders, setOrders] = useState([]);
+  const [bankTransfer, setBankTransfer] = useState({ configured: false });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState(
-    initialParams.created ? `Đặt hàng thành công! Mã đơn hàng của bạn là ${initialParams.created}.` : '',
-  );
+  const [notice, setNotice] = useState(() => {
+    if (initialParams.created) return `Đặt hàng thành công! Mã đơn hàng của bạn là ${initialParams.created}.`;
+    return '';
+  });
   const [expandedId, setExpandedId] = useState(null);
   const [cancelingId, setCancelingId] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [busyId, setBusyId] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getBankTransferConfig(controller.signal)
+      .then(setBankTransfer)
+      .catch(failure => {
+        if (failure.name !== 'AbortError') setError(failure.message);
+      });
+    return () => controller.abort();
+  }, []);
 
   function loadOrders(signal) {
     setLoading(true);
     setError('');
     listOrders({ ...(statusFilter ? { TrangThai: statusFilter } : {}), limit: 20 }, token, signal)
       .then(result => {
-        setOrders(result.data || []);
+        const nextOrders = result.data || [];
+        const createdOrder = nextOrders.find(order => order.SoDon === initialParams.created);
+        if (createdOrder &&
+            ['CHUYEN_KHOAN', 'SEPAY'].includes(createdOrder.PhuongThuc) &&
+            PAID_STATUSES.includes(createdOrder.TrangThai)) {
+          setNotice(`Đã nhận chuyển khoản cho đơn ${createdOrder.SoDon}; thanh toán được xác nhận tự động.`);
+        }
+        setOrders(nextOrders);
         setLoading(false);
       })
       .catch(failure => {
@@ -58,7 +118,32 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
     const controller = new AbortController();
     loadOrders(controller.signal);
     return () => controller.abort();
-  }, [statusFilter, token]);
+  }, [initialParams.created, statusFilter, token]);
+
+  useEffect(() => {
+    const hasPendingBankTransfer = orders.some(order =>
+      order.TrangThai === 'CHO_THANH_TOAN' && ['CHUYEN_KHOAN', 'SEPAY'].includes(order.PhuongThuc));
+    if (!hasPendingBankTransfer) return undefined;
+
+    const interval = setInterval(() => {
+      listOrders({ ...(statusFilter ? { TrangThai: statusFilter } : {}), limit: 20 }, token)
+        .then(result => {
+          const refreshed = result.data || [];
+          const paidOrder = orders.find(previous =>
+            previous.TrangThai === 'CHO_THANH_TOAN' &&
+            ['CHUYEN_KHOAN', 'SEPAY'].includes(previous.PhuongThuc) &&
+            refreshed.some(next =>
+              next.MaDonHang === previous.MaDonHang &&
+              PAID_STATUSES.includes(next.TrangThai)));
+          if (paidOrder) {
+            setNotice(`Đã nhận chuyển khoản cho đơn ${paidOrder.SoDon}; thanh toán được xác nhận tự động.`);
+          }
+          setOrders(refreshed);
+        })
+        .catch(failure => setError(failure.message));
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [orders, statusFilter, token]);
 
   async function handleConfirmCancel(orderId) {
     if (!cancelReason.trim()) {
@@ -128,7 +213,8 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
             <div className="ivy-order-list">
               {orders.map(order => {
                 const statusInfo = STATUS_META[order.TrangThai] || { label: order.TrangThai, cls: 'ivy-status-info' };
-                const canCancel = ['CHO_XAC_NHAN', 'DA_XAC_NHAN', 'DANG_CHUAN_BI'].includes(order.TrangThai);
+                const canCancel = ['CHO_THANH_TOAN', 'CHO_XAC_NHAN', 'DA_XAC_NHAN', 'DANG_CHUAN_BI'].includes(order.TrangThai);
+                const awaitingBankTransfer = order.TrangThai === 'CHO_THANH_TOAN' && ['CHUYEN_KHOAN', 'SEPAY'].includes(order.PhuongThuc);
                 const pendingCancel = order.YeuCauHuyDons?.some(r => r.TrangThai === 'CHO_XU_LY');
                 const expanded = expandedId === order.MaDonHang;
 
@@ -183,13 +269,35 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
                               className="btn btn-outline-danger btn-sm"
                               onClick={() => { setCancelingId(order.MaDonHang); setCancelReason(''); setError(''); }}
                             >
-                              {order.TrangThai === 'CHO_XAC_NHAN' ? 'Hủy đơn hàng' : 'Yêu cầu hủy'}
+                              {['CHO_XAC_NHAN', 'CHO_THANH_TOAN'].includes(order.TrangThai) ? 'Hủy đơn hàng' : 'Yêu cầu hủy'}
                             </button>
                           )}
                           {pendingCancel && <span className="badge text-bg-warning">Đang chờ duyệt hủy</span>}
                         </div>
                       </div>
                     </div>
+
+                    {awaitingBankTransfer && (
+                      <section className="ivy-bank-transfer">
+                        <h3>Chuyển khoản để thanh toán</h3>
+                        {bankTransfer.configured ? (
+                          <div className="ivy-bank-transfer-content">
+                            <BankTransferQr config={bankTransfer} order={order} />
+                            <div>
+                              <p><strong>{bankTransfer.bankName}</strong> · {bankTransfer.accountNumber}</p>
+                              <p>Chủ tài khoản: <strong>{bankTransfer.accountName}</strong></p>
+                              <p>Số tiền: <strong>{formatMoney(order.TongThanhToan)}</strong></p>
+                              <p>Nội dung chuyển khoản: <code>{order.SoDon}</code></p>
+                              <p className="mb-0">Sau khi ngân hàng ghi nhận giao dịch, đơn hàng sẽ tự cập nhật trạng thái thanh toán.</p>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="alert alert-warning mb-0">
+                            Cửa hàng chưa cấu hình tài khoản nhận chuyển khoản. Vui lòng liên hệ cửa hàng để được hỗ trợ.
+                          </div>
+                        )}
+                      </section>
+                    )}
 
                     {cancelingId === order.MaDonHang && (
                       <div className="ivy-cancel-box">

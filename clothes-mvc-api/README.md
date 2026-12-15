@@ -1,4 +1,4 @@
-# Backend quản lý sản phẩm ADMIN
+ Backend quản lý sản phẩm ADMIN
 
 Node.js + Express 4 + Sequelize 6 + MySQL/MariaDB, theo luồng **route → controller → service → model → database** trong `../BAI_HOC_BACKEND.md` và đặc tả quản lý sản phẩm. Có đủ sáu nhóm: loại sản phẩm, kích cỡ, màu sắc, sản phẩm, ảnh và biến thể.
 
@@ -18,9 +18,57 @@ npm start
 - Backend chỉ `authenticate()` trên Sequelize instance dùng chung với model rồi mới mở cổng. Không tự tạo database, bảng, index, migration hoặc dữ liệu mẫu.
 - Không có lệnh migrate/seed/sync. Các script tự tạo schema và seed của phiên bản cũ đã được bỏ. `DB_AUTO_SETUP` và `DB_RETRY_MS` còn trong `.env` cũ không còn được dùng.
 - Cấu hình hiện tại của máy dùng `HOST=127.0.0.1`, `PORT=8082`, `DB_NAME=clothes_mvc`. Ví dụ `.env.example` dùng cổng 6969; URL phải theo `PORT` thực tế.
-- `npm start` dùng nodemon + Babel; `npm run serve` chạy một tiến trình Babel không theo dõi thay đổi.
+- `npm start` dùng nodemon + Babel và tự khởi động lại khi sửa `src` hoặc `.env`; `npm run serve` chạy một tiến trình Babel không theo dõi thay đổi.
 - Khi DB lỗi lúc khởi động, tiến trình thoát với mã lỗi và chưa mở cổng. Khi DB lỗi trong request, API trả 503.
 - Tài khoản DB cần SELECT/INSERT/UPDATE/DELETE trên sáu bảng; thư mục upload phải ghi được. Không cần quyền DDL để chạy API.
+
+## Chạy giao diện khách hàng và quản trị song song
+
+Giữ một backend API dùng chung ở cổng `8082`; Vite của cả hai giao diện proxy `/api` và `/uploads` về backend này. Mở ba terminal:
+
+```powershell
+# Terminal 1
+Set-Location E:\STUDY\web_clothes_backend\clothes-mvc-api
+npm start
+
+# Terminal 2
+Set-Location E:\STUDY\web_clothes_backend\frontend
+npm run dev:customer
+
+# Terminal 3
+Set-Location E:\STUDY\web_clothes_backend\frontend
+npm run dev:admin
+```
+
+Mở khách hàng tại `http://127.0.0.1:5173` và quản trị tại `http://127.0.0.1:5174`. Cổng quản trị mở trang đăng nhập quản trị riêng, chỉ chấp nhận tài khoản Quản trị viên hoặc Nhân viên; phiên khách hàng trên cổng này sẽ bị xóa và yêu cầu đăng nhập lại. Đây là hai origin riêng nên mỗi bên đăng nhập riêng. Tách cổng chỉ tách giao diện; API vẫn xác thực vai trò ở backend. Lệnh cũ `npm run dev` vẫn giữ chế độ giao diện gộp để tương thích, không chạy đồng thời với `dev:customer` vì cùng dùng cổng `5173`.
+
+## Thanh toán chuyển khoản ngân hàng
+
+Checkout hỗ trợ COD và chuyển khoản trực tiếp. Khi khách chọn chuyển khoản, hệ thống tạo đơn ở trạng thái `CHO_THANH_TOAN`, hiển thị QR VietQR theo đúng số tiền và mã đơn. Khi SePay gửi webhook biến động số dư vào đúng tài khoản, backend xác minh HMAC/timestamp, ghép nội dung chuyển khoản với mã đơn, cộng dồn các khoản chuyển từng phần và tự chuyển đơn sang `DA_XAC_NHAN` khi nhận đủ tiền. Trang đơn hàng tự làm mới trạng thái định kỳ; không cần khách hoặc admin bấm xác nhận. Cổng checkout Payment Gateway SePay và IPN không còn được sử dụng.
+
+Trong `clothes-mvc-api/.env`, cấu hình các giá trị công khai dùng cho VietQR và secret riêng của webhook:
+
+```dotenv
+BANK_TRANSFER_BANK_ID=VCB
+BANK_TRANSFER_BANK_NAME=Vietcombank
+BANK_TRANSFER_ACCOUNT_NUMBER=0123456789
+BANK_TRANSFER_ACCOUNT_NAME=TEN CHU TAI KHOAN
+SEPAY_WEBHOOK_SECRET=YOUR_WEBHOOK_HMAC_SECRET
+```
+
+Thay các giá trị tài khoản bằng thông tin thật; không commit `.env`. API công khai `GET /api/payments/bank-transfer/config` chỉ trả thông tin tài khoản để tạo QR, tuyệt đối không trả webhook secret. Chuyển khoản bị vô hiệu hóa ở checkout nếu chưa đủ cấu hình tài khoản.
+
+### Thử nghiệm local bằng SePay CLI
+
+Cấu hình webhook SePay cho giao dịch **Tiền vào**, định dạng **JSON**, xác thực **HMAC-SHA256**, rồi lưu secret của webhook vào `SEPAY_WEBHOOK_SECRET`. Chuyển khoản phải có mã đơn (ví dụ `DH20261212-ABC123`) trong nội dung; khách quét QR sẽ được điền sẵn mã này. Với Test mode, chạy:
+
+```powershell
+sepay webhook listen --env sandbox --forward localhost:8082/api/payments/sepay/webhook --webhook <WEBHOOK_XID> --events payment_in --forward-retries 0
+```
+
+Mô phỏng giao dịch Test mode để kiểm tra việc tự xác nhận; giao dịch sandbox không phải tiền thật. Endpoint kiểm tra chữ ký trên raw body và timestamp (cửa sổ ±5 phút), bỏ qua giao dịch tiền ra/sai tài khoản, chống xử lý trùng theo ID giao dịch và yêu cầu tổng tiền khớp mã đơn đạt ít nhất số tiền cần thanh toán.
+
+Với webhook Live, SePay cần gọi URL HTTPS công khai trỏ tới `/api/payments/sepay/webhook`; localhost chỉ dùng được với CLI Test mode. Áp dụng migration `database/migrations/20261211_add_sepay_webhook_transactions.sql` và `database/migrations/20261212_add_order_matching_to_sepay_transactions.sql` trước khi chạy webhook.
 
 Kiểm tra nhanh:
 

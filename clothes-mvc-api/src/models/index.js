@@ -37,6 +37,7 @@ for (const file of [
   'lich_su_don_hang',
   'yeu_cau_huy_don',
   'dieu_chinh_so_luong',
+  'sepay_webhook_transaction',
 ]) {
   const model = require(`./${file}`)(sequelize, DataTypes);
   db[model.name] = model;

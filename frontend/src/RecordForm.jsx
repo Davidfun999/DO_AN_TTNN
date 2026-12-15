@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react';
 import Modal from './Modal';
 import ImagePicker from './ImagePicker';
-import { formFields, initialValues, multipartPayload, parentOptions, resources, toPayload } from './resources';
+import { buildVariantSku, formFields, initialValues, multipartPayload, parentOptions, resources, toPayload } from './resources';
 
 export function optionLabel(source, row) {
   if (source === 'images') return `Ảnh #${row.MaAnhSanPham}`;
   const config = resources[source];
   return `${row[config.name]}${row.MaHang ? ` · ${row.MaHang}` : ''} (#${row[config.pk]})`;
 }
-export default function RecordForm({ resource, record, mode = '', lookups, busy, onClose, onSave, onReload, onImages, onUploadImage, onAdjustStock }) {
+export default function RecordForm({ resource, record, mode = '', lookups, busy, selectedProduct, onClose, onSave, onReload, onImages, onUploadImage, onAdjustStock, onGenerateCode }) {
   const config = resources[resource];
   const fields = formFields(config, record, mode);
   const [values, setValues] = useState(() => initialValues(config, record, mode));
@@ -19,14 +19,62 @@ export default function RecordForm({ resource, record, mode = '', lookups, busy,
   const [showUpload, setShowUpload] = useState(false);
   const [newImageFiles, setNewImageFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [uploadNotice, setUploadNotice] = useState('');
   const pending = useRef(false);
   const uploadPending = useRef(false);
+  const skuManuallyEdited = useRef(Boolean(record));
   const formBusy = busy || uploading;
   const needsUpload = (resource === 'products' && !record) || (resource === 'images' && (!record || mode === 'file'));
   const missing = fields.filter(field => field.type === 'relation' && field.required && !lookups[field.source]?.length);
-  function change(key, value) { setValues(current => ({ ...current, [key]: value })); }
+
+  function computeSku(colorId, sizeId) {
+    const color = (lookups.colors || []).find(c => String(c.MaMau) === String(colorId));
+    const size = (lookups.sizes || []).find(s => String(s.MaKichCo) === String(sizeId));
+    if (!color || !size) return '';
+    return buildVariantSku(selectedProduct?.MaHang, color.TenMau, size.TenKichCo);
+  }
+
+  function change(key, value) {
+    setValues(current => {
+      const next = { ...current, [key]: value };
+      if (resource === 'variants' && !record && !mode) {
+        if (key === 'SKU') {
+          skuManuallyEdited.current = Boolean(String(value || '').trim());
+        } else if ((key === 'MaMau' || key === 'MaKichCo') && (!skuManuallyEdited.current || !String(current.SKU || '').trim())) {
+          const generated = computeSku(next.MaMau, next.MaKichCo);
+          if (generated) next.SKU = generated;
+        }
+      }
+      return next;
+    });
+  }
+
+  async function handleGenerateProductCode() {
+    if (!onGenerateCode || generatingCode || formBusy) return;
+    setGeneratingCode(true);
+    setError(null);
+    try {
+      const code = await onGenerateCode(values.MaDanhMuc);
+      if (code) setValues(current => ({ ...current, MaHang: code }));
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setGeneratingCode(false);
+    }
+  }
+
+  function handleGenerateSku() {
+    const generated = computeSku(values.MaMau, values.MaKichCo);
+    if (!generated) {
+      setError(new Error('Vui lòng chọn Màu sắc và Kích cỡ trước khi tạo mã SKU.'));
+      return;
+    }
+    skuManuallyEdited.current = false;
+    setError(null);
+    setValues(current => ({ ...current, SKU: generated }));
+  }
   async function uploadNewImage() {
     if (uploadPending.current || pending.current || formBusy) return;
     uploadPending.current = true; setUploading(true); setUploadError(''); setUploadNotice('');
@@ -86,14 +134,39 @@ export default function RecordForm({ resource, record, mode = '', lookups, busy,
                 <small className="field-hint">Ảnh đã tải lên được giữ trong thư viện sản phẩm, kể cả khi bạn hủy lưu biến thể.</small>
               </div>}
             </div>;
-            const props = { id, name: field.key, required: field.required, value: values[field.key], onChange: event => change(field.key, event.target.value), 'aria-invalid': Boolean(error?.errors?.[field.key]), maxLength: field.maxLength };
+            const isRequired = field.required && !(field.optionalOnCreate && !record);
+            const isCodeField = field.key === 'MaHang' || field.key === 'SKU';
+            const props = {
+              id,
+              name: field.key,
+              required: isRequired,
+              value: values[field.key],
+              onChange: event => change(field.key, event.target.value),
+              'aria-invalid': Boolean(error?.errors?.[field.key]),
+              maxLength: field.maxLength,
+              ...(isCodeField ? { autoComplete: 'off' } : {}),
+            };
+            const showGenerateBtn = (field.key === 'MaHang' && !mode && Boolean(onGenerateCode)) || (field.key === 'SKU' && !mode);
+            const inputElement = field.type === 'relation' ? <select {...props} className="form-select"><option value="">{isRequired ? 'Chọn ' + field.label.toLowerCase() : 'Không chọn (gốc)'}</option>{options.map(row => <option key={row[resources[field.source].pk]} value={row[resources[field.source].pk]}>{optionLabel(field.source, row)}</option>)}</select>
+              : field.type === 'select' ? <select {...props} className="form-select">{field.options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+                : field.type === 'textarea' ? <textarea {...props} className="form-control" rows={4} />
+                  : <input {...props} className="form-control" type={field.type === 'integer' ? 'number' : 'text'} min={field.type === 'integer' ? 0 : undefined} max={field.type === 'integer' ? 2147483647 : undefined} step={field.type === 'integer' ? 1 : undefined} inputMode={['money', 'integer'].includes(field.type) ? 'numeric' : undefined} pattern={field.pattern} />;
             return <div key={field.key} className={field.type === 'textarea' ? 'col-12' : 'col-md-6'}>
               {field.type === 'boolean' ? <label className="check-card"><input type="checkbox" className="form-check-input" checked={values[field.key] === true || values[field.key] === 1} onChange={event => change(field.key, event.target.checked)} /><span>{field.label}</span></label> : <>
-                <label className="form-label" htmlFor={id}>{field.label}{field.required && <span className="required"> *</span>}</label>
-                {field.type === 'relation' ? <select {...props} className="form-select"><option value="">{field.required ? 'Chọn ' + field.label.toLowerCase() : 'Không chọn (gốc)'}</option>{options.map(row => <option key={row[resources[field.source].pk]} value={row[resources[field.source].pk]}>{optionLabel(field.source, row)}</option>)}</select>
-                  : field.type === 'select' ? <select {...props} className="form-select">{field.options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-                    : field.type === 'textarea' ? <textarea {...props} className="form-control" rows={4} />
-                      : <input {...props} className="form-control" type={field.type === 'integer' ? 'number' : 'text'} min={field.type === 'integer' ? 0 : undefined} max={field.type === 'integer' ? 2147483647 : undefined} step={field.type === 'integer' ? 1 : undefined} inputMode={['money', 'integer'].includes(field.type) ? 'numeric' : undefined} pattern={field.pattern} />}
+                <label className="form-label" htmlFor={id}>{field.label}{isRequired && <span className="required"> *</span>}</label>
+                {showGenerateBtn ? (
+                  <div className="input-group">
+                    {inputElement}
+                    <button
+                      type="button"
+                      className="btn btn-outline-primary btn-sm"
+                      disabled={formBusy || generatingCode}
+                      onClick={field.key === 'MaHang' ? handleGenerateProductCode : handleGenerateSku}
+                    >
+                      {generatingCode && field.key === 'MaHang' ? 'Đang tạo…' : 'Tạo mã'}
+                    </button>
+                  </div>
+                ) : inputElement}
                 {field.hint && <small className="field-hint">{field.hint}</small>}
               </>}
             </div>;

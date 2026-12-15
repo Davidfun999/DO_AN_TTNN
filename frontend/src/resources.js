@@ -11,12 +11,34 @@ const threshold = integer('NguongCanhBao', 'Ngưỡng cảnh báo tồn', 5);
 const stockQuantity = integer('SoLuongTon', 'Số lượng tồn kho', 0);
 const stockReason = text('LyDo', 'Lý do điều chỉnh', 255, { required: false, hint: 'Ví dụ: Nhập thêm hàng, kiểm kê kho…' });
 
+export function normalizeCodeToken(value) {
+  return String(value || '')
+    .replace(/[Đđ]/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '');
+}
+
+export function buildVariantSku(productCode, colorName, sizeName) {
+  return [productCode, colorName, sizeName]
+    .map(normalizeCodeToken)
+    .filter(Boolean)
+    .join('-')
+    .slice(0, 60);
+}
+
 // Resource schemas & actions for Admin Portal
 export const resources = {
   products: {
     label: 'Sản phẩm', pk: 'MaSanPham', name: 'TenSanPham', icon: 'box-seam', search: 'Tên sản phẩm hoặc mã hàng',
     description: 'Tạo sản phẩm cùng ảnh, quản lý thông tin và trạng thái bán.',
-    fields: [relation('MaDanhMuc', 'Danh mục', 'categories'), text('MaHang', 'Mã hàng', 40), text('TenSanPham', 'Tên sản phẩm', 180), text('MoTa', 'Mô tả', 20000, { type: 'textarea', required: false })],
+    fields: [
+      relation('MaDanhMuc', 'Danh mục', 'categories'),
+      text('MaHang', 'Mã hàng', 40, { optionalOnCreate: true, hint: 'Để trống để hệ thống tự sinh theo danh mục (vd: AT-0001) hoặc bấm Tạo mã.' }),
+      text('TenSanPham', 'Tên sản phẩm', 180),
+      text('MoTa', 'Mô tả', 20000, { type: 'textarea', required: false }),
+    ],
     createExtra: [status], actions: { status: { label: 'Trạng thái bán', fields: [status] } },
     columns: ['TenSanPham', 'MaHang', 'MaDanhMuc', 'TrangThai', 'NgayTao'], filters: ['MaDanhMuc', 'TrangThai'],
   },
@@ -71,11 +93,12 @@ export function toPayload(config, values, record, mode = '') {
   for (const field of formFields(config, record, mode)) {
     const raw = values[field.key];
     let value = typeof raw === 'string' ? raw.trim() : raw;
-    if (field.required && (value === '' || value == null)) throw new Error(`Vui lòng nhập ${field.label.toLowerCase()}.`);
+    const isRequired = field.required && !(field.optionalOnCreate && !record);
+    if (isRequired && (value === '' || value == null)) throw new Error(`Vui lòng nhập ${field.label.toLowerCase()}.`);
     if (field.type === 'boolean') {
       if (![true, false, 0, 1].includes(value)) throw new Error(`${field.label} không hợp lệ.`);
       value = value === true || value === 1;
-    } else if (value === '' && !field.required) value = null;
+    } else if (value === '' && !isRequired) value = null;
     else if (field.type === 'integer' || field.type === 'relation') {
       if (!/^\d+$/.test(String(value))) throw new Error(`${field.label} phải là số nguyên hợp lệ.`);
       value = Number(value);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createAddress, getCart, listAddresses, placeOrder } from './api';
+import { createAddress, getBankTransferConfig, getCart, listAddresses, placeOrder } from './api';
 import StoreHeader from './StoreHeader';
 import './storefront.css';
 
@@ -25,6 +25,8 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
     DiaChiCuThe: '',
   });
   const [paymentMethod, setPaymentMethod] = useState('COD');
+  const [bankTransfer, setBankTransfer] = useState({ configured: false });
+  const [bankTransferError, setBankTransferError] = useState('');
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -35,7 +37,10 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    Promise.all([getCart(token, controller.signal), listAddresses(token, controller.signal)])
+    Promise.all([
+      getCart(token, controller.signal),
+      listAddresses(token, controller.signal),
+    ])
       .then(([cartData, addrList]) => {
         setCart(cartData);
         onCartSync?.(cartData);
@@ -53,6 +58,11 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
         if (failure.name === 'AbortError') return;
         setError(failure.message);
         setLoading(false);
+      });
+    getBankTransferConfig(controller.signal)
+      .then(setBankTransfer)
+      .catch(failure => {
+        if (failure.name !== 'AbortError') setBankTransferError(failure.message);
       });
     return () => controller.abort();
   }, [token]);
@@ -222,10 +232,27 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
                       </div>
                     </label>
                     <label className={`ivy-address-card ${paymentMethod === 'CHUYEN_KHOAN' ? 'active' : ''}`}>
-                      <input type="radio" name="paymentMethod" checked={paymentMethod === 'CHUYEN_KHOAN'} onChange={() => setPaymentMethod('CHUYEN_KHOAN')} />
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        checked={paymentMethod === 'CHUYEN_KHOAN'}
+                        disabled={!bankTransfer.configured}
+                        onChange={() => setPaymentMethod('CHUYEN_KHOAN')}
+                      />
                       <div>
-                        <strong>Chuyển khoản ngân hàng</strong>
-                        <div className="ivy-address-line">Chuyển khoản theo mã đơn hàng sau khi xác nhận đặt hàng.</div>
+                        <strong>Chuyển khoản ngân hàng (VietQR)</strong>
+                        <div className="ivy-address-line">
+                          Quét mã QR trong trang đơn hàng; hệ thống sẽ tự xác nhận sau khi ngân hàng báo nhận tiền.
+                          {bankTransfer.configured ? (
+                            <span className="d-block mt-1">
+                              {bankTransfer.bankName} · {bankTransfer.accountNumber} · {bankTransfer.accountName}
+                            </span>
+                          ) : (
+                            <span className="d-block text-warning mt-1">
+                              {bankTransferError || 'Chuyển khoản hiện chưa khả dụng vì cửa hàng chưa cấu hình tài khoản nhận tiền.'}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </label>
                   </div>

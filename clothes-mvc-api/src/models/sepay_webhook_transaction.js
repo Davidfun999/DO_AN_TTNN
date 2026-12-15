@@ -1,0 +1,22 @@
+module.exports = (sequelize, D) => sequelize.define('SePayWebhookTransaction', {
+  sepayId: { type: D.BIGINT.UNSIGNED, primaryKey: true, allowNull: false, field: 'sepay_id' },
+  gateway: { type: D.STRING(100), allowNull: false },
+  transactionDate: { type: D.STRING(19), allowNull: false, field: 'transaction_date' },
+  accountNumber: { type: D.STRING(100), allowNull: false, field: 'account_number' },
+  subAccount: { type: D.STRING(250), allowNull: true, field: 'sub_account' },
+  orderNumber: { type: D.STRING(40), allowNull: true, field: 'order_number' },
+  code: { type: D.STRING(250), allowNull: true },
+  content: { type: D.TEXT, allowNull: false },
+  transferType: { type: D.ENUM('in', 'out'), allowNull: false, field: 'transfer_type' },
+  transferAmount: { type: D.BIGINT.UNSIGNED, allowNull: false, field: 'transfer_amount' },
+  accumulated: { type: D.BIGINT.UNSIGNED, allowNull: true },
+  description: { type: D.TEXT, allowNull: true },
+  referenceCode: { type: D.STRING(255), allowNull: true, field: 'reference_code' },
+  payload: { type: D.JSON, allowNull: false },
+  receivedAt: {
+    type: D.DATE,
+    allowNull: false,
+    defaultValue: sequelize.literal('CURRENT_TIMESTAMP'),
+    field: 'received_at',
+  },
+}, { tableName: 'sepay_webhook_transactions', timestamps: false });
