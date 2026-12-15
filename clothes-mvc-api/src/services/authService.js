@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Op } from 'sequelize';
-import db from '../models';
+import db from '../database/models';
 import { fail, fields, own, string, unique } from './serviceSupport';
 
 const DEFAULT_JWT_SECRET = 'clothes-dev-jwt-secret-change-in-production';

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import db from '../models';
+import db from '../database/models';
 import { fail, fields, id, integer } from './serviceSupport';
 
 const ACTIVE_CART_STATUS = 'DANG_HOAT_DONG';

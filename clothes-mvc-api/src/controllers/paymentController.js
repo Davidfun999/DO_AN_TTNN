@@ -1,4 +1,4 @@
-import service from '../services/bankTransferService';
+import service from '../services/payment.service';
 import { ApiError, success, errorResponse } from '../services/serviceSupport';
 
 function bankTransferConfig(_req, res) {

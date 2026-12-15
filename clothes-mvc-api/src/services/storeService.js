@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import db from '../models';
+import db from '../database/models';
 import { fail, integer, pagination, queryFields, searchWhere } from './serviceSupport';
 
 function collectDescendantCategoryIds(categories, rootId) {

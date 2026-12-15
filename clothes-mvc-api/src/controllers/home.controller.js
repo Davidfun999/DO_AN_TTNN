@@ -1,6 +1,6 @@
-import db from '../models';
+import db from '../database/models';
 import resources from '../config/resources';
-import { managedFile } from '../config/uploadConfig';
+import { managedFile } from '../services/image.service';
 import { ApiError, errorResponse, success, fail } from '../services/serviceSupport';
 
 async function index(_req, res) {

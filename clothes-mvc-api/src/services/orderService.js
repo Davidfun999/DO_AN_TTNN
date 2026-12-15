@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import db from '../models';
-import { getBankTransferConfig } from './bankTransferService';
+import db from '../database/models';
+import { getBankTransferConfig } from './payment.service';
 import { fail, fields, id, own, pagination, queryFields, searchWhere, string } from './serviceSupport';
 
 const FREE_SHIPPING_THRESHOLD = 500000n;

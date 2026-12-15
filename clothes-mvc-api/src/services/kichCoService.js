@@ -1,4 +1,4 @@
-import db from '../models';
+import db from '../database/models';
 import { fields, own, id, integer, string, queryFields, paged, searchWhere, find, unique, fail } from './serviceSupport';
 
 function values(input, create = false) {

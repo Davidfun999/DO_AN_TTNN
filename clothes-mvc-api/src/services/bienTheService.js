@@ -1,4 +1,4 @@
-import db from '../models';
+import db from '../database/models';
 import { fields, own, id, integer, string, boolean, money, queryFields, paged, searchWhere, find, reference, unique, lockProduct, lockChildren, child, validImage, checkVersion, fail } from './serviceSupport';
 
 const editable = ['SKU', 'MaMau', 'MaKichCo', 'GiaBan'];

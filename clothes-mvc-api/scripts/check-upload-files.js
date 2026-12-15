@@ -1,8 +1,8 @@
 // Read-only reconciliation report. Run after stopping uploads and resolving in-flight transactions.
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const db = require('../src/models');
-const { uploadDir, managedFile } = require('../src/config/uploadConfig');
+const db = require('../src/database/models');
+const { uploadDir, managedFile } = require('../src/services/image.service');
 
 async function list(directory) {
   try { return await fs.readdir(directory, { withFileTypes: true }); }

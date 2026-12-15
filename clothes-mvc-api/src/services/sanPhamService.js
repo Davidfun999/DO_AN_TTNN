@@ -1,7 +1,7 @@
 import { Op } from 'sequelize';
-import db from '../models';
+import db from '../database/models';
 import { fields, own, id, string, statusValue, queryFields, paged, searchWhere, find, reference, unique, lockProduct, lockChildren, fail } from './serviceSupport';
-import { prepareImages, publishImages, fileTransaction } from '../config/uploadConfig';
+import { prepareImages, publishImages, fileTransaction } from './image.service';
 
 function stripDiacritics(value) {
   return String(value || '')

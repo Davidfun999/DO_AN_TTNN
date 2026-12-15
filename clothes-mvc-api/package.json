@@ -8,11 +8,11 @@
     "node": ">=20.14.0"
   },
   "scripts": {
-    "start": "nodemon --watch src --watch .env --ext js,ejs,json --exec babel-node src/server.js",
+    "start": "nodemon --watch src --watch server.js --watch .env --ignore public/ --ignore uploads/ --ignore .tmp/ --ext js,ejs,json --exec babel-node server.js",
     "dev": "npm start",
-    "serve": "babel-node src/server.js",
-    "test": "node -r @babel/register --test --test-concurrency=1 test/validation.test.js test/upload.test.js test/services.test.js test/startup.test.js test/auth.test.js test/cart.test.js test/orders.test.js test/staff_and_approval.test.js test/bankTransfer.test.js",
-    "test:integration": "node -r @babel/register --test --test-concurrency=1 test/integration.test.js"
+    "serve": "babel-node server.js",
+    "test": "node --require @babel/register --test --test-concurrency=1 tests/validation.test.js tests/upload.test.js tests/services.test.js tests/startup.test.js tests/auth.test.js tests/cart.test.js tests/orders.test.js tests/staff_and_approval.test.js tests/bankTransfer.test.js",
+    "test:integration": "node --require @babel/register --test --test-concurrency=1 tests/integration.test.js"
   },
   "overrides": {
     "sequelize": {

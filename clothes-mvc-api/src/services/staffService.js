@@ -1,4 +1,4 @@
-import db from '../models';
+import db from '../database/models';
 import { formatUser, hashPassword } from './authService';
 import { fail, fields, own, paged, queryFields, searchWhere, string, unique } from './serviceSupport';
 

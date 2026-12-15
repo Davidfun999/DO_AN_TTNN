@@ -1,6 +1,6 @@
-import db from '../models';
+import db from '../database/models';
 import { ApiError, fields, own, boolean, queryFields, paged, find, lockProduct, lockChildren, child, imageCanBeRemoved, fail } from './serviceSupport';
-import { prepareImages, publishImages, fileTransaction } from '../config/uploadConfig';
+import { prepareImages, publishImages, fileTransaction } from './image.service';
 
 async function list(productId, query) {
   queryFields(query, ['DangSuDung', 'selectable', 'page', 'limit']);

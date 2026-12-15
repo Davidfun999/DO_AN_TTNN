@@ -1,6 +1,6 @@
 import service from '../services/anhSanPhamService';
 import { id, jsonBody, success, listSuccess, errorResponse } from '../services/serviceSupport';
-import { parseMultipart } from '../config/uploadConfig';
+import { parseMultipart } from '../middlewares/upload.middleware';
 
 async function list(req, res) {
   try { return listSuccess(res, await service.list(id(req.params.productId), req.query)); } catch (error) { return errorResponse(res, error); }

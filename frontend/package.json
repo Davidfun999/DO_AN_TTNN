@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test test/catalog.test.js test/render.test.js",
+    "test": "node --test tests/catalog.test.js tests/render.test.js",
     "dev": "vite",
     "dev:customer": "vite --mode customer",
     "dev:admin": "vite --mode admin",
