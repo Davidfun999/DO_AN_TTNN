@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { createAddress, getBankTransferConfig, getCart, listAddresses, placeOrder } from '@/services/api';
+import {
+  calculateShippingFee,
+  createAddress,
+  getBankTransferConfig,
+  getCart,
+  getGhnDistricts,
+  getGhnProvinces,
+  getGhnWards,
+  getShippingConfig,
+  listAddresses,
+  placeOrder,
+} from '@/services/api';
 import StoreHeader from '@/components/common/StoreHeader';
 import '@/assets/styles/storefront.css';
 
@@ -20,10 +31,19 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
     TenNguoiNhan: currentUser?.HoTen || '',
     SoDienThoai: currentUser?.SoDienThoai || '',
     TinhThanh: '',
+    MaTinhGHN: '',
     QuanHuyen: '',
+    MaQuanHuyenGHN: '',
     PhuongXa: '',
+    MaPhuongXaGHN: '',
     DiaChiCuThe: '',
   });
+  const [shippingConfig, setShippingConfig] = useState({ configured: false });
+  const [provinces, setProvinces] = useState([]);
+  const [districts, setDistricts] = useState([]);
+  const [wards, setWards] = useState([]);
+  const [shippingQuote, setShippingQuote] = useState(null);
+  const [calculatingFee, setCalculatingFee] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [bankTransfer, setBankTransfer] = useState({ configured: false });
   const [bankTransferError, setBankTransferError] = useState('');
@@ -64,11 +84,75 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
       .catch(failure => {
         if (failure.name !== 'AbortError') setBankTransferError(failure.message);
       });
+    getShippingConfig(controller.signal)
+      .then(cfg => {
+        setShippingConfig(cfg || { configured: false });
+        if (cfg?.configured) {
+          getGhnProvinces(controller.signal).then(rows => setProvinces(rows || [])).catch(() => {});
+        }
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, [token]);
 
+  useEffect(() => {
+    if (!shippingConfig.configured || !addressForm.MaTinhGHN) {
+      setDistricts([]);
+      return undefined;
+    }
+    const controller = new AbortController();
+    getGhnDistricts(addressForm.MaTinhGHN, controller.signal)
+      .then(rows => setDistricts(rows || []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [shippingConfig.configured, addressForm.MaTinhGHN]);
+
+  useEffect(() => {
+    if (!shippingConfig.configured || !addressForm.MaQuanHuyenGHN) {
+      setWards([]);
+      return undefined;
+    }
+    const controller = new AbortController();
+    getGhnWards(addressForm.MaQuanHuyenGHN, controller.signal)
+      .then(rows => setWards(rows || []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [shippingConfig.configured, addressForm.MaQuanHuyenGHN]);
+
   const subtotal = BigInt(cart.TongTienHang || 0);
-  const shippingFee = cart.items.length ? (subtotal >= FREE_SHIPPING_THRESHOLD ? 0n : STANDARD_SHIPPING_FEE) : 0n;
+  const selectedSavedAddress = !showNewAddress && selectedAddressId
+    ? addresses.find(a => String(a.MaDiaChi) === selectedAddressId)
+    : null;
+  const activeDistrictId = selectedSavedAddress ? selectedSavedAddress.MaQuanHuyenGHN : (addressForm.MaQuanHuyenGHN ? Number(addressForm.MaQuanHuyenGHN) : null);
+  const activeWardCode = selectedSavedAddress ? selectedSavedAddress.MaPhuongXaGHN : (addressForm.MaPhuongXaGHN || '');
+
+  useEffect(() => {
+    if (!cart.items.length || !shippingConfig.configured || !activeDistrictId || !activeWardCode) {
+      setShippingQuote(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setCalculatingFee(true);
+    calculateShippingFee({
+      toDistrictId: activeDistrictId,
+      toWardCode: activeWardCode,
+      weight: Math.max(200, (cart.TongSoLuong || 1) * (shippingConfig.defaultWeightGram || 300)),
+      subtotal: subtotal.toString(),
+    }, controller.signal)
+      .then(quote => {
+        setShippingQuote(quote);
+        setCalculatingFee(false);
+      })
+      .catch(() => {
+        setShippingQuote(null);
+        setCalculatingFee(false);
+      });
+    return () => controller.abort();
+  }, [cart.items.length, cart.TongSoLuong, subtotal, shippingConfig.configured, shippingConfig.defaultWeightGram, activeDistrictId, activeWardCode]);
+
+  const shippingFee = cart.items.length
+    ? (shippingQuote ? BigInt(shippingQuote.fee || '0') : (subtotal >= FREE_SHIPPING_THRESHOLD ? 0n : STANDARD_SHIPPING_FEE))
+    : 0n;
   const totalPayable = subtotal + shippingFee;
 
   async function handleSubmit(event) {
@@ -86,14 +170,17 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
       if (!showNewAddress && selectedAddressId) {
         payload.MaDiaChi = Number(selectedAddressId);
       } else {
-        const { TenNguoiNhan, SoDienThoai, TinhThanh, QuanHuyen, PhuongXa, DiaChiCuThe } = addressForm;
+        const { TenNguoiNhan, SoDienThoai, TinhThanh, MaTinhGHN, QuanHuyen, MaQuanHuyenGHN, PhuongXa, MaPhuongXaGHN, DiaChiCuThe } = addressForm;
         if (saveAddressToBook) {
           const createdAddr = await createAddress({
             TenNguoiNhan: TenNguoiNhan.trim(),
             SoDienThoai: SoDienThoai.trim(),
             TinhThanh: TinhThanh.trim(),
+            ...(MaTinhGHN ? { MaTinhGHN: Number(MaTinhGHN) } : {}),
             QuanHuyen: QuanHuyen.trim(),
+            ...(MaQuanHuyenGHN ? { MaQuanHuyenGHN: Number(MaQuanHuyenGHN) } : {}),
             PhuongXa: PhuongXa.trim(),
+            ...(MaPhuongXaGHN ? { MaPhuongXaGHN } : {}),
             DiaChiCuThe: DiaChiCuThe.trim(),
             MacDinh: addresses.length === 0,
           }, token);
@@ -102,6 +189,9 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
           payload.TenNguoiNhan = TenNguoiNhan.trim();
           payload.SoDienThoaiNhan = SoDienThoai.trim();
           payload.DiaChiGiaoHang = `${DiaChiCuThe.trim()}, ${PhuongXa.trim()}, ${QuanHuyen.trim()}, ${TinhThanh.trim()}`;
+          if (MaTinhGHN) payload.MaTinhGHN = Number(MaTinhGHN);
+          if (MaQuanHuyenGHN) payload.MaQuanHuyenGHN = Number(MaQuanHuyenGHN);
+          if (MaPhuongXaGHN) payload.MaPhuongXaGHN = MaPhuongXaGHN;
         }
       }
 
@@ -197,15 +287,89 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
                       </div>
                       <div className="ivy-field">
                         <label htmlFor="ck-city">Tỉnh / Thành phố *</label>
-                        <input id="ck-city" className="ivy-input" required placeholder="vd: TP. Hồ Chí Minh" value={addressForm.TinhThanh} onChange={e => setAddressForm(p => ({ ...p, TinhThanh: e.target.value }))} />
+                        {shippingConfig.configured && provinces.length > 0 ? (
+                          <select
+                            id="ck-city"
+                            className="ivy-input"
+                            required
+                            value={addressForm.MaTinhGHN}
+                            onChange={e => {
+                              const selected = provinces.find(p => String(p.ProvinceID) === e.target.value);
+                              setAddressForm(p => ({
+                                ...p,
+                                MaTinhGHN: e.target.value,
+                                TinhThanh: selected?.ProvinceName || '',
+                                MaQuanHuyenGHN: '',
+                                QuanHuyen: '',
+                                MaPhuongXaGHN: '',
+                                PhuongXa: '',
+                              }));
+                            }}
+                          >
+                            <option value="">Chọn Tỉnh / Thành phố (GHN)</option>
+                            {provinces.map(p => (
+                              <option key={p.ProvinceID} value={p.ProvinceID}>{p.ProvinceName}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input id="ck-city" className="ivy-input" required placeholder="vd: TP. Hồ Chí Minh" value={addressForm.TinhThanh} onChange={e => setAddressForm(p => ({ ...p, TinhThanh: e.target.value }))} />
+                        )}
                       </div>
                       <div className="ivy-field">
                         <label htmlFor="ck-district">Quận / Huyện *</label>
-                        <input id="ck-district" className="ivy-input" required placeholder="vd: Quận 1" value={addressForm.QuanHuyen} onChange={e => setAddressForm(p => ({ ...p, QuanHuyen: e.target.value }))} />
+                        {shippingConfig.configured && provinces.length > 0 ? (
+                          <select
+                            id="ck-district"
+                            className="ivy-input"
+                            required
+                            disabled={!addressForm.MaTinhGHN}
+                            value={addressForm.MaQuanHuyenGHN}
+                            onChange={e => {
+                              const selected = districts.find(d => String(d.DistrictID) === e.target.value);
+                              setAddressForm(p => ({
+                                ...p,
+                                MaQuanHuyenGHN: e.target.value,
+                                QuanHuyen: selected?.DistrictName || '',
+                                MaPhuongXaGHN: '',
+                                PhuongXa: '',
+                              }));
+                            }}
+                          >
+                            <option value="">Chọn Quận / Huyện</option>
+                            {districts.map(d => (
+                              <option key={d.DistrictID} value={d.DistrictID}>{d.DistrictName}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input id="ck-district" className="ivy-input" required placeholder="vd: Quận 1" value={addressForm.QuanHuyen} onChange={e => setAddressForm(p => ({ ...p, QuanHuyen: e.target.value }))} />
+                        )}
                       </div>
                       <div className="ivy-field">
                         <label htmlFor="ck-ward">Phường / Xã *</label>
-                        <input id="ck-ward" className="ivy-input" required placeholder="vd: Phường Bến Nghé" value={addressForm.PhuongXa} onChange={e => setAddressForm(p => ({ ...p, PhuongXa: e.target.value }))} />
+                        {shippingConfig.configured && provinces.length > 0 ? (
+                          <select
+                            id="ck-ward"
+                            className="ivy-input"
+                            required
+                            disabled={!addressForm.MaQuanHuyenGHN}
+                            value={addressForm.MaPhuongXaGHN}
+                            onChange={e => {
+                              const selected = wards.find(w => String(w.WardCode) === e.target.value);
+                              setAddressForm(p => ({
+                                ...p,
+                                MaPhuongXaGHN: e.target.value,
+                                PhuongXa: selected?.WardName || '',
+                              }));
+                            }}
+                          >
+                            <option value="">Chọn Phường / Xã</option>
+                            {wards.map(w => (
+                              <option key={w.WardCode} value={w.WardCode}>{w.WardName}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input id="ck-ward" className="ivy-input" required placeholder="vd: Phường Bến Nghé" value={addressForm.PhuongXa} onChange={e => setAddressForm(p => ({ ...p, PhuongXa: e.target.value }))} />
+                        )}
                       </div>
                       <div className="ivy-field">
                         <label htmlFor="ck-street">Địa chỉ cụ thể *</label>
@@ -291,8 +455,11 @@ export default function CheckoutPage({ currentUser, token, cartCount, onCartSync
                   <strong>{formatMoney(subtotal)}</strong>
                 </div>
                 <div className="ivy-summary-row">
-                  <span>Phí vận chuyển</span>
-                  <strong>{shippingFee === 0n ? 'Miễn phí' : formatMoney(shippingFee)}</strong>
+                  <span>
+                    Phí vận chuyển
+                    {shippingQuote?.provider === 'GHN' && <small className="text-muted ms-1">(GHN)</small>}
+                  </span>
+                  <strong>{calculatingFee ? 'Đang tính…' : (shippingFee === 0n ? 'Miễn phí' : formatMoney(shippingFee))}</strong>
                 </div>
                 <div className="ivy-summary-row ivy-summary-total">
                   <span>Tổng thanh toán</span>

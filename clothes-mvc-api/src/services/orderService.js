@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import db from '../database/models';
 import { getBankTransferConfig } from './payment.service';
-import { fail, fields, id, own, pagination, queryFields, searchWhere, string } from './serviceSupport';
+import { calculateShippingFee, getGhnConfig } from './shipping.service';
+import { fail, fields, id, integer, own, pagination, queryFields, searchWhere, string } from './serviceSupport';
 
 const FREE_SHIPPING_THRESHOLD = 500000n;
 const STANDARD_SHIPPING_FEE = 30000n;
@@ -60,7 +61,7 @@ async function loadOrderDetail(orderId, userId, transaction) {
 async function placeOrder(userId, body) {
   const data = fields(
     body,
-    ['MaDiaChi', 'TenNguoiNhan', 'SoDienThoaiNhan', 'DiaChiGiaoHang', 'PhuongThuc', 'GhiChu', 'KhoaDatHang'],
+    ['MaDiaChi', 'TenNguoiNhan', 'SoDienThoaiNhan', 'DiaChiGiaoHang', 'MaTinhGHN', 'MaQuanHuyenGHN', 'MaPhuongXaGHN', 'DichVuGHN', 'PhuongThuc', 'GhiChu', 'KhoaDatHang'],
     [],
     { nonempty: false },
   );
@@ -94,6 +95,18 @@ async function placeOrder(userId, body) {
     let receiverName;
     let receiverPhone;
     let shippingAddress;
+    let ghnProvinceId = own(data, 'MaTinhGHN') && data.MaTinhGHN !== null && data.MaTinhGHN !== ''
+      ? integer(data.MaTinhGHN, 'MaTinhGHN', { min: 1 })
+      : null;
+    let ghnDistrictId = own(data, 'MaQuanHuyenGHN') && data.MaQuanHuyenGHN !== null && data.MaQuanHuyenGHN !== ''
+      ? integer(data.MaQuanHuyenGHN, 'MaQuanHuyenGHN', { min: 1 })
+      : null;
+    let ghnWardCode = own(data, 'MaPhuongXaGHN') && data.MaPhuongXaGHN !== null && data.MaPhuongXaGHN !== ''
+      ? string(String(data.MaPhuongXaGHN), 'MaPhuongXaGHN', 30)
+      : null;
+    const ghnServiceTypeId = own(data, 'DichVuGHN') && data.DichVuGHN !== null && data.DichVuGHN !== ''
+      ? integer(data.DichVuGHN, 'DichVuGHN', { min: 1, max: 10 })
+      : null;
 
     if (own(data, 'MaDiaChi') && data.MaDiaChi !== null && data.MaDiaChi !== '') {
       const addressId = id(data.MaDiaChi, 'MaDiaChi', 422);
@@ -105,6 +118,9 @@ async function placeOrder(userId, body) {
       receiverName = saved.TenNguoiNhan;
       receiverPhone = saved.SoDienThoai;
       shippingAddress = `${saved.DiaChiCuThe}, ${saved.PhuongXa}, ${saved.QuanHuyen}, ${saved.TinhThanh}`;
+      if (!ghnProvinceId && saved.MaTinhGHN) ghnProvinceId = saved.MaTinhGHN;
+      if (!ghnDistrictId && saved.MaQuanHuyenGHN) ghnDistrictId = saved.MaQuanHuyenGHN;
+      if (!ghnWardCode && saved.MaPhuongXaGHN) ghnWardCode = saved.MaPhuongXaGHN;
     } else {
       receiverName = string(data.TenNguoiNhan, 'TenNguoiNhan', 120);
       receiverPhone = string(data.SoDienThoaiNhan, 'SoDienThoaiNhan', 20);
@@ -154,7 +170,23 @@ async function placeOrder(userId, body) {
       lockedVariants.push({ item, variant });
     }
 
-    const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0n : STANDARD_SHIPPING_FEE;
+    let shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0n : STANDARD_SHIPPING_FEE;
+    const ghnConfig = getGhnConfig();
+    if (subtotal < FREE_SHIPPING_THRESHOLD && ghnConfig.configured && ghnDistrictId && ghnWardCode) {
+      try {
+        const totalQty = lockedVariants.reduce((sum, entry) => sum + Number(entry.item.SoLuong || 0), 0) || 1;
+        const feeResult = await calculateShippingFee({
+          toDistrictId: ghnDistrictId,
+          toWardCode: ghnWardCode,
+          weight: Math.max(200, totalQty * ghnConfig.defaultWeightGram),
+          subtotal: subtotal.toString(),
+          serviceTypeId: ghnServiceTypeId || 2,
+        });
+        shippingFee = BigInt(feeResult.fee || '0');
+      } catch {
+        shippingFee = STANDARD_SHIPPING_FEE;
+      }
+    }
     const discount = 0n;
     const totalPayable = subtotal - discount + shippingFee;
     const orderNumber = generateOrderNumber();
@@ -169,6 +201,10 @@ async function placeOrder(userId, body) {
       TenNguoiNhan: receiverName,
       SoDienThoaiNhan: receiverPhone,
       DiaChiGiaoHang: shippingAddress,
+      MaTinhGHN: ghnProvinceId,
+      MaQuanHuyenGHN: ghnDistrictId,
+      MaPhuongXaGHN: ghnWardCode,
+      DichVuGHN: ghnServiceTypeId,
       PhuongThuc: paymentMethod,
       TrangThai: initialStatus,
       TongTienHang: subtotal.toString(),

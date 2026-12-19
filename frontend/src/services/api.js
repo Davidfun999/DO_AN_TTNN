@@ -227,3 +227,13 @@ export const createStaffAccount = async (payload, token = '') => (await authedAp
 export const updateStaffStatus = async (staffId, TrangThai, token = '') => (await authedApiRequest('/api/admin/staff', `/${staffId}/status`, { method: 'PATCH', body: JSON.stringify({ TrangThai }) }, token)).data;
 
 export const getBankTransferConfig = async signal => (await authedApiRequest('/api/payments', '/bank-transfer/config', { signal })).data;
+
+export const getShippingConfig = async signal => (await authedApiRequest('/api/shipping', '/config', { signal })).data;
+export const getGhnProvinces = async signal => (await authedApiRequest('/api/shipping', '/provinces', { signal })).data;
+export const getGhnDistricts = async (provinceId, signal) => (await authedApiRequest('/api/shipping', `/districts?provinceId=${encodeURIComponent(provinceId)}`, { signal })).data;
+export const getGhnWards = async (districtId, signal) => (await authedApiRequest('/api/shipping', `/wards?districtId=${encodeURIComponent(districtId)}`, { signal })).data;
+export const calculateShippingFee = async (payload, signal) => (await authedApiRequest('/api/shipping', '/fee', { method: 'POST', body: JSON.stringify(payload), signal })).data;
+export const createAdminGhnShipment = async (orderId, payload = {}, token = '') => (await authedApiRequest('/api/admin/orders', `/${orderId}/ghn/create`, { method: 'POST', body: JSON.stringify(payload) }, token)).data;
+export const syncAdminGhnShipment = async (orderId, token = '') => (await authedApiRequest('/api/admin/orders', `/${orderId}/ghn/sync`, { method: 'POST' }, token)).data;
+export const cancelAdminGhnShipment = async (orderId, token = '') => (await authedApiRequest('/api/admin/orders', `/${orderId}/ghn/cancel`, { method: 'POST' }, token)).data;
+export const getOrderTracking = async (orderId, token = '', signal) => (await authedApiRequest('/api/orders', `/${orderId}/tracking`, { signal }, token)).data;

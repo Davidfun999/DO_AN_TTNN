@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { VietQR } from 'vietqr';
-import { cancelOrder, getBankTransferConfig, listOrders } from '@/services/api';
+import { cancelOrder, getBankTransferConfig, getOrderTracking, listOrders } from '@/services/api';
 import StoreHeader from '@/components/common/StoreHeader';
 import '@/assets/styles/storefront.css';
 
@@ -59,7 +59,20 @@ function BankTransferQr({ config, order }) {
     createVietQrDataUrl(config, order)
       .then(dataUrl => { if (active) setQr(dataUrl); })
       .catch(failure => { if (active) setError(failure.message); });
-    return () => { active = false; };
+    async function handleLoadTracking(orderId) {
+    setTrackingLoadingId(orderId);
+    setError('');
+    try {
+      const data = await getOrderTracking(orderId, token);
+      setTrackingMap(prev => ({ ...prev, [orderId]: data }));
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setTrackingLoadingId(null);
+    }
+  }
+
+  return () => { active = false; };
   }, [config.bankId, config.accountNumber, config.accountName, order.SoDon, order.TongThanhToan]);
 
   if (error) return <div className="alert alert-danger" role="alert">{error}</div>;
@@ -78,6 +91,8 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
     return '';
   });
   const [expandedId, setExpandedId] = useState(null);
+  const [trackingMap, setTrackingMap] = useState({});
+  const [trackingLoadingId, setTrackingLoadingId] = useState(null);
   const [cancelingId, setCancelingId] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [busyId, setBusyId] = useState(null);
@@ -89,7 +104,20 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
       .catch(failure => {
         if (failure.name !== 'AbortError') setError(failure.message);
       });
-    return () => controller.abort();
+    async function handleLoadTracking(orderId) {
+    setTrackingLoadingId(orderId);
+    setError('');
+    try {
+      const data = await getOrderTracking(orderId, token);
+      setTrackingMap(prev => ({ ...prev, [orderId]: data }));
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setTrackingLoadingId(null);
+    }
+  }
+
+  return () => controller.abort();
   }, []);
 
   function loadOrders(signal) {
@@ -117,7 +145,20 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
   useEffect(() => {
     const controller = new AbortController();
     loadOrders(controller.signal);
-    return () => controller.abort();
+    async function handleLoadTracking(orderId) {
+    setTrackingLoadingId(orderId);
+    setError('');
+    try {
+      const data = await getOrderTracking(orderId, token);
+      setTrackingMap(prev => ({ ...prev, [orderId]: data }));
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setTrackingLoadingId(null);
+    }
+  }
+
+  return () => controller.abort();
   }, [initialParams.created, statusFilter, token]);
 
   useEffect(() => {
@@ -142,7 +183,20 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
         })
         .catch(failure => setError(failure.message));
     }, 5000);
-    return () => clearInterval(interval);
+    async function handleLoadTracking(orderId) {
+    setTrackingLoadingId(orderId);
+    setError('');
+    try {
+      const data = await getOrderTracking(orderId, token);
+      setTrackingMap(prev => ({ ...prev, [orderId]: data }));
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setTrackingLoadingId(null);
+    }
+  }
+
+  return () => clearInterval(interval);
   }, [orders, statusFilter, token]);
 
   async function handleConfirmCancel(orderId) {
@@ -165,6 +219,19 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
       setError(failure.message);
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function handleLoadTracking(orderId) {
+    setTrackingLoadingId(orderId);
+    setError('');
+    try {
+      const data = await getOrderTracking(orderId, token);
+      setTrackingMap(prev => ({ ...prev, [orderId]: data }));
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setTrackingLoadingId(null);
     }
   }
 
@@ -218,7 +285,20 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
                 const pendingCancel = order.YeuCauHuyDons?.some(r => r.TrangThai === 'CHO_XU_LY');
                 const expanded = expandedId === order.MaDonHang;
 
-                return (
+                async function handleLoadTracking(orderId) {
+    setTrackingLoadingId(orderId);
+    setError('');
+    try {
+      const data = await getOrderTracking(orderId, token);
+      setTrackingMap(prev => ({ ...prev, [orderId]: data }));
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setTrackingLoadingId(null);
+    }
+  }
+
+  return (
                   <article key={order.MaDonHang} className="ivy-order-card">
                     <div className="ivy-order-head">
                       <div>
@@ -256,10 +336,29 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
                         <div><strong>Người nhận:</strong> {order.TenNguoiNhan} ({order.SoDienThoaiNhan})</div>
                         <div><strong>Địa chỉ:</strong> {order.DiaChiGiaoHang}</div>
                         <div><strong>Thanh toán:</strong> {order.PhuongThuc === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Chuyển khoản ngân hàng'}</div>
+                        {(order.DonViVanChuyen || order.MaVanDon) && (
+                          <div>
+                            <strong>Vận chuyển:</strong> {order.DonViVanChuyen || 'GHN'} · Mã vận đơn: <code>{order.MaVanDon || '—'}</code>
+                            {order.TrangThaiGHN && <span className="badge text-bg-light border ms-2">{order.TrangThaiGHN}</span>}
+                          </div>
+                        )}
+                        {order.ThoiGianGiaoDuKien && (
+                          <div><strong>Dự kiến giao:</strong> {new Date(order.ThoiGianGiaoDuKien).toLocaleDateString('vi-VN')}</div>
+                        )}
                       </div>
                       <div className="ivy-order-total-box">
                         <div>Tổng thanh toán: <strong>{formatMoney(order.TongThanhToan)}</strong></div>
                         <div className="ivy-order-actions">
+                          {order.MaVanDon && (
+                            <button
+                              type="button"
+                              className="btn btn-outline-primary btn-sm"
+                              disabled={trackingLoadingId === order.MaDonHang}
+                              onClick={() => handleLoadTracking(order.MaDonHang)}
+                            >
+                              {trackingLoadingId === order.MaDonHang ? 'Đang tra cứu…' : 'Theo dõi GHN'}
+                            </button>
+                          )}
                           <button type="button" className="btn btn-light btn-sm" onClick={() => setExpandedId(expanded ? null : order.MaDonHang)}>
                             {expanded ? 'Ẩn lịch sử' : 'Xem lịch sử'}
                           </button>
@@ -322,6 +421,25 @@ export default function OrdersPage({ initialParams = {}, currentUser, token, car
                           </button>
                           <button type="button" className="btn btn-light btn-sm" onClick={() => setCancelingId(null)}>Đóng</button>
                         </div>
+                      </div>
+                    )}
+
+                    {trackingMap[order.MaDonHang] && (
+                      <div className="ivy-order-history">
+                        <h4>Hành trình vận đơn ({trackingMap[order.MaDonHang].carrier || 'GHN'} · {trackingMap[order.MaDonHang].orderCode})</h4>
+                        <div className="small mb-2">
+                          Trạng thái hiện tại: <strong>{trackingMap[order.MaDonHang].statusLabel || trackingMap[order.MaDonHang].status || 'Đang cập nhật'}</strong>
+                        </div>
+                        {trackingMap[order.MaDonHang].log?.length > 0 && (
+                          <ul>
+                            {trackingMap[order.MaDonHang].log.map((entry, idx) => (
+                              <li key={`${entry.status}-${idx}`}>
+                                <strong>{entry.status}</strong>
+                                {entry.updated_date && <small> ({new Date(entry.updated_date).toLocaleString('vi-VN')})</small>}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     )}
 

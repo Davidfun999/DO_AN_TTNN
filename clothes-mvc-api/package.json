@@ -11,7 +11,7 @@
     "start": "nodemon --watch src --watch server.js --watch .env --ignore public/ --ignore uploads/ --ignore .tmp/ --ext js,ejs,json --exec babel-node server.js",
     "dev": "npm start",
     "serve": "babel-node server.js",
-    "test": "node --require @babel/register --test --test-concurrency=1 tests/validation.test.js tests/upload.test.js tests/services.test.js tests/startup.test.js tests/auth.test.js tests/cart.test.js tests/orders.test.js tests/staff_and_approval.test.js tests/bankTransfer.test.js",
+    "test": "node --require @babel/register --test --test-concurrency=1 tests/validation.test.js tests/upload.test.js tests/services.test.js tests/startup.test.js tests/auth.test.js tests/cart.test.js tests/orders.test.js tests/staff_and_approval.test.js tests/bankTransfer.test.js tests/shipping.test.js",
     "test:integration": "node --require @babel/register --test --test-concurrency=1 tests/integration.test.js"
   },
   "overrides": {

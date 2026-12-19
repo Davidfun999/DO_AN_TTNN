@@ -8,6 +8,9 @@ module.exports = (sequelize, D) => sequelize.define('DonHang', {
   TenNguoiNhan: { type: D.STRING(120), allowNull: false },
   SoDienThoaiNhan: { type: D.STRING(20), allowNull: false },
   DiaChiGiaoHang: { type: D.STRING(500), allowNull: false },
+  MaTinhGHN: { type: D.INTEGER, allowNull: true },
+  MaQuanHuyenGHN: { type: D.INTEGER, allowNull: true },
+  MaPhuongXaGHN: { type: D.STRING(30), allowNull: true },
   PhuongThuc: { type: D.STRING(30), allowNull: false, defaultValue: 'COD' },
   TrangThai: { type: D.STRING(30), allowNull: false, defaultValue: 'CHO_XAC_NHAN' },
   TongTienHang: { type: D.DECIMAL(18, 0), allowNull: false, defaultValue: 0 },
@@ -17,5 +20,8 @@ module.exports = (sequelize, D) => sequelize.define('DonHang', {
   GhiChu: { type: D.TEXT, allowNull: true },
   DonViVanChuyen: { type: D.STRING(100), allowNull: true },
   MaVanDon: { type: D.STRING(80), allowNull: true },
+  DichVuGHN: { type: D.INTEGER, allowNull: true },
+  TrangThaiGHN: { type: D.STRING(50), allowNull: true },
+  ThoiGianGiaoDuKien: { type: D.DATE, allowNull: true },
   NgayTao: { type: D.DATE, allowNull: false, defaultValue: sequelize.literal('CURRENT_TIMESTAMP') },
 }, { tableName: 'don_hang', timestamps: false });

@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
 import db from '../database/models';
-import { boolean, fail, fields, own, string } from './serviceSupport';
+import { boolean, fail, fields, integer, own, string } from './serviceSupport';
 
 const PHONE_PATTERN = /^[0-9+\-\s().]{8,20}$/;
 
@@ -22,7 +22,7 @@ async function list(userId) {
 async function create(userId, body) {
   const data = fields(
     body,
-    ['TenNguoiNhan', 'SoDienThoai', 'TinhThanh', 'QuanHuyen', 'PhuongXa', 'DiaChiCuThe', 'MacDinh'],
+    ['TenNguoiNhan', 'SoDienThoai', 'TinhThanh', 'MaTinhGHN', 'QuanHuyen', 'MaQuanHuyenGHN', 'PhuongXa', 'MaPhuongXaGHN', 'DiaChiCuThe', 'MacDinh'],
     ['TenNguoiNhan', 'SoDienThoai', 'TinhThanh', 'QuanHuyen', 'PhuongXa', 'DiaChiCuThe'],
   );
 
@@ -31,8 +31,17 @@ async function create(userId, body) {
     TenNguoiNhan: string(data.TenNguoiNhan, 'TenNguoiNhan', 120),
     SoDienThoai: validatePhone(data.SoDienThoai),
     TinhThanh: string(data.TinhThanh, 'TinhThanh', 100),
+    MaTinhGHN: own(data, 'MaTinhGHN') && data.MaTinhGHN !== null && data.MaTinhGHN !== ''
+      ? integer(data.MaTinhGHN, 'MaTinhGHN', { min: 1 })
+      : null,
     QuanHuyen: string(data.QuanHuyen, 'QuanHuyen', 100),
+    MaQuanHuyenGHN: own(data, 'MaQuanHuyenGHN') && data.MaQuanHuyenGHN !== null && data.MaQuanHuyenGHN !== ''
+      ? integer(data.MaQuanHuyenGHN, 'MaQuanHuyenGHN', { min: 1 })
+      : null,
     PhuongXa: string(data.PhuongXa, 'PhuongXa', 100),
+    MaPhuongXaGHN: own(data, 'MaPhuongXaGHN') && data.MaPhuongXaGHN !== null && data.MaPhuongXaGHN !== ''
+      ? string(String(data.MaPhuongXaGHN), 'MaPhuongXaGHN', 30)
+      : null,
     DiaChiCuThe: string(data.DiaChiCuThe, 'DiaChiCuThe', 255),
     MacDinh: own(data, 'MacDinh') ? boolean(data.MacDinh, 'MacDinh') : false,
   };
@@ -48,13 +57,16 @@ async function create(userId, body) {
 }
 
 async function update(userId, addressId, body) {
-  const data = fields(body, ['TenNguoiNhan', 'SoDienThoai', 'TinhThanh', 'QuanHuyen', 'PhuongXa', 'DiaChiCuThe', 'MacDinh']);
+  const data = fields(body, ['TenNguoiNhan', 'SoDienThoai', 'TinhThanh', 'MaTinhGHN', 'QuanHuyen', 'MaQuanHuyenGHN', 'PhuongXa', 'MaPhuongXaGHN', 'DiaChiCuThe', 'MacDinh']);
   const patch = {};
   if (own(data, 'TenNguoiNhan')) patch.TenNguoiNhan = string(data.TenNguoiNhan, 'TenNguoiNhan', 120);
   if (own(data, 'SoDienThoai')) patch.SoDienThoai = validatePhone(data.SoDienThoai);
   if (own(data, 'TinhThanh')) patch.TinhThanh = string(data.TinhThanh, 'TinhThanh', 100);
+  if (own(data, 'MaTinhGHN')) patch.MaTinhGHN = data.MaTinhGHN === null || data.MaTinhGHN === '' ? null : integer(data.MaTinhGHN, 'MaTinhGHN', { min: 1 });
   if (own(data, 'QuanHuyen')) patch.QuanHuyen = string(data.QuanHuyen, 'QuanHuyen', 100);
+  if (own(data, 'MaQuanHuyenGHN')) patch.MaQuanHuyenGHN = data.MaQuanHuyenGHN === null || data.MaQuanHuyenGHN === '' ? null : integer(data.MaQuanHuyenGHN, 'MaQuanHuyenGHN', { min: 1 });
   if (own(data, 'PhuongXa')) patch.PhuongXa = string(data.PhuongXa, 'PhuongXa', 100);
+  if (own(data, 'MaPhuongXaGHN')) patch.MaPhuongXaGHN = data.MaPhuongXaGHN === null || data.MaPhuongXaGHN === '' ? null : string(String(data.MaPhuongXaGHN), 'MaPhuongXaGHN', 30);
   if (own(data, 'DiaChiCuThe')) patch.DiaChiCuThe = string(data.DiaChiCuThe, 'DiaChiCuThe', 255);
   if (own(data, 'MacDinh')) patch.MacDinh = boolean(data.MacDinh, 'MacDinh');
 
