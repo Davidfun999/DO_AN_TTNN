@@ -35,7 +35,6 @@ const NEXT_ACTIONS = {
     { status: 'DA_HUY', label: 'Hủy đơn', cls: 'btn-outline-danger' },
   ],
   DA_XAC_NHAN: [
-    { status: 'DANG_CHUAN_BI', label: 'Chuẩn bị hàng', cls: 'btn-outline-primary' },
     { status: 'DANG_GIAO', label: 'Bàn giao vận chuyển', cls: 'btn-primary', needsShipping: true },
     { status: 'DA_HUY', label: 'Hủy đơn', cls: 'btn-outline-danger' },
   ],

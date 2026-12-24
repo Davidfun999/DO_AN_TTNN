@@ -18,8 +18,6 @@ const STATUS_META = {
 const TABS = [
   ['', 'Tất cả'],
   ['CHO_THANH_TOAN', 'Chờ thanh toán'],
-  ['CHO_XAC_NHAN', 'Chờ xác nhận'],
-  ['DA_XAC_NHAN', 'Đã xác nhận'],
   ['DANG_GIAO', 'Đang giao'],
   ['HOAN_THANH', 'Hoàn thành'],
   ['DA_HUY', 'Đã hủy'],
