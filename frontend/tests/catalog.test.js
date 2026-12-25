@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resources, initialValues, formFields, toPayload, parentOptions, categoryLevels, multipartPayload, validateFiles, buildVariantSku } from '../src/utils/resources.js';
-import { listAll, listRecords, saveRecord, deleteRecord, resourcePath, orderSizes, uploadProductImage } from '../src/services/api.js';
+import { resources, initialValues, formFields, toPayload, parentOptions, categoryLevels, multipartPayload, validateFiles, buildVariantSku } from '../src/admin/utils/resources.js';
+import { listAll, listRecords, saveRecord, deleteRecord, resourcePath, orderSizes, uploadProductImage } from '../src/admin/services/adminApi.js';
 
 test('category picker reveals only children of the selected branch and restores deep links', () => {
   const categories = [

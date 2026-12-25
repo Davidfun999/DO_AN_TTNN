@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/catalog.test.js tests/render.test.js",
-    "dev": "vite",
+    "dev": "vite --mode customer",
     "dev:customer": "vite --mode customer",
     "dev:admin": "vite --mode admin",
     "build": "vite build",
+    "build:customer": "vite build --mode customer",
+    "build:admin": "vite build --mode admin",
     "preview": "vite preview"
   },
   "dependencies": {
