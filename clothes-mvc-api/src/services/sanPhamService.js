@@ -80,12 +80,18 @@ async function list(query) {
     where.TrangThai = query.TrangThai;
   }
   const result = await paged(db.SanPham, query, where, [['MaSanPham', 'DESC']], {
-    include: ['DanhMuc', { association: 'Anhs', separate: true, where: { DangSuDung: true }, limit: 1, order: [['ThuTu', 'ASC'], ['MaAnhSanPham', 'ASC']] }],
+    include: [
+      'DanhMuc',
+      { association: 'Anhs', separate: true, where: { DangSuDung: true }, limit: 1, order: [['ThuTu', 'ASC'], ['MaAnhSanPham', 'ASC']] },
+      { association: 'BienThes', separate: true, attributes: ['SoLuongTon'] },
+    ],
   });
   result.data = result.data.map(row => {
     const data = row.toJSON();
     data.AnhDaiDien = data.Anhs[0] || null;
+    data.TongTonKho = (data.BienThes || []).reduce((sum, v) => sum + Number(v.SoLuongTon || 0), 0);
     delete data.Anhs;
+    delete data.BienThes;
     return data;
   });
   return result;

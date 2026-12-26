@@ -23,10 +23,11 @@ import CategoryPicker from '@admin/components/CategoryPicker';
 import AuthModal from '@admin/components/AuthModal';
 import AdminLoginPage from '@admin/pages/AdminLoginPage';
 import AdminOrdersPage from '@admin/pages/AdminOrdersPage';
+import AdminProductsPage from '@admin/pages/AdminProductsPage';
 import AdminStaffPage from '@admin/pages/AdminStaffPage';
 
 const PAGE_SIZE = 10;
-const labelFor = (config, key) => fieldFor(config, key)?.label || ({ NgayTao: 'Ngày tạo', DuongDan: 'Ảnh', ThuTu: 'Thứ tự', SoLuongTon: 'Tồn kho', SoBienTheSuDung: 'Biến thể sử dụng' }[key] ?? key);
+const labelFor = (config, key) => fieldFor(config, key)?.label || ({ NgayTao: 'Ngày tạo', DuongDan: 'Ảnh', ThuTu: 'Thứ tự', SoLuongTon: 'Tồn kho', TongTonKho: 'Tổng tồn kho', SoBienTheSuDung: 'Biến thể sử dụng' }[key] ?? key);
 
 function Cell({ config, column, row, lookups }) {
   const value = row[column];
@@ -372,6 +373,16 @@ export function AdminPortal({ currentUser, token = '', onOpenAuth, onLogout }) {
           <AdminOrdersPage currentUser={currentUser} token={token} onOpenAuth={onOpenAuth} onLogout={onLogout} />
         ) : activeResource === 'admin_staff' && fullAdmin ? (
           <AdminStaffPage currentUser={currentUser} token={token} onOpenAuth={onOpenAuth} onLogout={onLogout} />
+        ) : activeResource === 'products' ? (
+          <AdminProductsPage
+            key={`products:${location.categoryId || ''}`}
+            initialCategory={location.categoryId}
+            onNavigate={setLocation}
+            onBusyChange={setBusy}
+            currentUser={currentUser}
+            onOpenAuth={onOpenAuth}
+            onLogout={onLogout}
+          />
         ) : (
           <ResourcePage
             key={`${activeResource}:${location.productId || ''}:${location.categoryId || ''}`}

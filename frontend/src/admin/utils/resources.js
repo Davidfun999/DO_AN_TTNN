@@ -40,7 +40,7 @@ export const resources = {
       text('MoTa', 'Mô tả', 20000, { type: 'textarea', required: false }),
     ],
     createExtra: [status], actions: { status: { label: 'Trạng thái bán', fields: [status] } },
-    columns: ['TenSanPham', 'MaHang','mã hàng', 'MaDanhMuc', 'TrangThai', 'NgayTao'], filters: ['MaDanhMuc', 'TrangThai'],
+    columns: ['TenSanPham', 'MaHang', 'TongTonKho', 'MaDanhMuc', 'TrangThai', 'NgayTao'], filters: ['MaDanhMuc', 'TrangThai'],
   },
   categories: {
     label: 'Danh mục', pk: 'MaDanhMuc', name: 'TenDanhMuc', icon: 'diagram-3', search: 'Tên danh mục',
